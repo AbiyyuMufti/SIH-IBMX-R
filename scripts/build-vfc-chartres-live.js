@@ -60,6 +60,9 @@ function buildFlow() {
         ['next', 'REFRESH']),
       fn('splitRows', 'Split the rows', 'y0-split-rows.js',
         ['next', 'ANSWER']),
+      // One row at a time: two rows in flight mixed up the day of the
+      // written files (2026-11-20).
+      { t: 'delay', key: 'rowPace', name: 'One row per 3 s', seconds: 3 },
       fn('readRow', 'Read the row', 'y1-read-row.js', ['next', 'ANSWER']),
       fn('ready', 'Check reference', 'y0-check-ready.js', ['next', 'ANSWER']),
       end('ROW')
