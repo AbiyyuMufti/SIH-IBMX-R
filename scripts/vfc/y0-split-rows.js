@@ -1,6 +1,7 @@
 // Splits a request of Power Automate into rows. In: msg.payload = one Base
-// row (object) or a list of Base rows. Out 1: the row messages, one per row.
-// Out 2: the answer (400 bad list, 503 reference not loaded, 200 accepted).
+// row (object) or a list of Base rows, as JSON or as JSON text. Out 1: the
+// row messages, one per row. Out 2: the answer (400 bad body or list, 503
+// reference not loaded, 200 accepted).
 
 // Most rows one request may carry (the last days of one workbook).
 var MAX_ROWS = 10;
@@ -17,6 +18,15 @@ function reply(code, tag, detail) {
 }
 
 var body = msg.payload;
+// The VFC public endpoint passes the body as text: read it as JSON.
+if (typeof body === 'string') {
+  try {
+    body = JSON.parse(body);
+  } catch (e) {
+    return reply(400, 'rejected', 'the body is not JSON');
+  }
+  msg.payload = body;
+}
 // One row: unchanged, the next nodes answer when the row is built.
 if (!Array.isArray(body)) {
   return [msg, null];

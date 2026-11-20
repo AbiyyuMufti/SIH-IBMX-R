@@ -352,6 +352,12 @@ cases.push(['one row is passed on unchanged', split(row0)[0].payload === row0 &&
 cases.push(['an empty list gives 400', split([])[1]?.statusCode === 400]);
 cases.push(['a list of 11 rows gives 400', split(Array(11).fill(row0))[1]?.statusCode === 400]);
 cases.push(['a list with a number gives 400', split([row0, 1])[1]?.statusCode === 400]);
+// The VFC public endpoint passes the body as text (seen 2026-11-20).
+const listText = split(JSON.stringify([row0, { ...row0, JOUR: '17' }]));
+cases.push(['a list as text gives one message per row', listText[0]?.length === 2 && listText[1]?.statusCode === 200]);
+const rowText = split(JSON.stringify(row0));
+cases.push(['one row as text goes on as an object', rowText[0]?.payload?.JOUR === '5' && rowText[1] === null]);
+cases.push(['text that is not JSON gives 400', split('[{"ANNEE"')[1]?.statusCode === 400]);
 const savedReady = context.chartres_ready;
 delete context.chartres_ready;
 cases.push(['a list while not ready gives 503', split([row0])[1]?.statusCode === 503]);
