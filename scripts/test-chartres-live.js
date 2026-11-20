@@ -358,6 +358,12 @@ cases.push(['a list as text gives one message per row', listText[0]?.length === 
 const rowText = split(JSON.stringify(row0));
 cases.push(['one row as text goes on as an object', rowText[0]?.payload?.JOUR === '5' && rowText[1] === null]);
 cases.push(['text that is not JSON gives 400', split('[{"ANNEE"')[1]?.statusCode === 400]);
+const bytes = split(Buffer.from(JSON.stringify([row0])));
+cases.push(['a list as bytes gives one message per row', bytes[0]?.length === 1 && bytes[1]?.statusCode === 200]);
+const fromReq = runNode('y0-split-rows.js', { payload: undefined, req: { body: [row0], headers: {} }, res: {} });
+cases.push(['an empty payload takes the request body', fromReq[0]?.length === 1 && fromReq[1]?.statusCode === 200]);
+const numberBody = runNode('y0-split-rows.js', { payload: 5, req: { body: 5, headers: { 'content-type': 'x' } }, res: {} });
+cases.push(['another body type gives 400 naming the type', /Number/.test(numberBody[1]?.payload?.detail ?? '')]);
 const savedReady = context.chartres_ready;
 delete context.chartres_ready;
 cases.push(['a list while not ready gives 503', split([row0])[1]?.statusCode === 503]);

@@ -17,20 +17,41 @@ function reply(code, tag, detail) {
   return [null, msg];
 }
 
+function kindOf(value) {
+  return Object.prototype.toString.call(value);
+}
+
 var body = msg.payload;
-// The VFC public endpoint passes the body as text: read it as JSON.
-if (typeof body === 'string') {
+// An empty payload: take the parsed body of the request, if any.
+if (body === undefined || body === null) {
+  if (msg.req && msg.req.body !== undefined) {
+    body = msg.req.body;
+  }
+}
+// A body passed as text (or bytes) is read as JSON.
+if (typeof body === 'string' || kindOf(body) === '[object Uint8Array]') {
   try {
-    body = JSON.parse(body);
+    body = JSON.parse(String(body));
   } catch (e) {
     return reply(400, 'rejected', 'the body is not JSON');
   }
-  msg.payload = body;
 }
+var kind = kindOf(body);
+if (kind !== '[object Object]' && kind !== '[object Array]') {
+  // Tells what arrived, so the sender's log shows the cause.
+  var what = 'the body is ' + kind;
+  if (msg.req) {
+    what += ', req.body is ' + kindOf(msg.req.body);
+    what += ', content-type ' + (msg.req.headers || {})['content-type'];
+  }
+  return reply(400, 'rejected', what);
+}
+msg.payload = body;
 // One row: unchanged, the next nodes answer when the row is built.
-if (!Array.isArray(body)) {
+if (kind !== '[object Array]') {
   return [msg, null];
 }
+body = Array.prototype.slice.call(body);
 
 if (!body.length || body.length > MAX_ROWS) {
   var detail = 'a list takes 1 to ' + MAX_ROWS + ' rows, it has ';
