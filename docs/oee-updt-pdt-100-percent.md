@@ -6,7 +6,7 @@
 | **Answer** | The three percentages leave a gap of 0.4 to 3.8 points (October 2026, per site). Cutting seconds is real but explains almost none of it: 0 points at Nottingham, Weinheim and Chartres, 0.16 points at Hull (about 0.07 points for the three EU sites together). The gap is capacity that no good part and no logged loss accounts for. The old Power BI EU report shows the same gap |
 | **Cause** | (c) same denominator: no, it is shared. (a) rounding per row: small, Hull only. (b) record types rounded differently: true, but it does not reach these three percentages. (d) a category dropped: yes on some lines (micro stoppage, production not scheduled). (e) the source itself: capacity minus good parts minus the source's own `Downtime Units` is not zero. Sizes in "Cause" below |
 | **Current build** | OEE % = good parts / capacity from Plan rows. PDT % and UPDT % = loss units from Loss rows / the same capacity. No minutes appear in the three formulas. Minutes reach them only through `Loss Units` of Hull (whole-minute duration scales the units) |
-| **Recorded decision** | None. `NOTES.md` 2026-11-03: "Decisions open (nobody decided): whole minutes or seconds". Recommendation "keep whole minutes" sits in `prompt-response/uat-site-test-scenarios.md`, not accepted. The build cuts seconds because the old report queries do |
+| **Recorded decision** | Until 2026-11-23 none: `NOTES.md` 2026-11-03 "Decisions open (nobody decided): whole minutes or seconds"; the build cut seconds because the old report queries do. **Reckitt decided on 2026-11-24** (section 9): the three parts must close to 100 %, the remainder goes into `Reduced Speed` and is not stored, the seconds are kept, and the dropped micro stoppages are added as `Minor Stops` |
 | **Recommendation** | 1. Do not rework minutes to fix the 100 %: it cannot close a gap of 1 to 4 points. 2. Show the gap: add `Unaccounted % = 1 - OEE - PDT - UPDT` in Tableau (small, bi-builder). 3. Separately, decide if the flows should load the remainder as `Not Logged` (Chartres and Tuzla already do). 4. Optional, Hull only: compute `Loss Units` from the exact `Time in Mins` |
 | **Who must change what** | bi-builder: add the visible remainder (step 2), nothing else. SIH flows: nothing now; steps 3 and 4 only after a decision by the project owner and Reckitt. Lake history: only if step 3 or 4 is chosen (Hull months for step 4) |
 
@@ -191,4 +191,41 @@ Risk summary: step 1 has none for the data; Hull's exact seconds change the numb
 - Tuzla: no local copy of the month files; same check needed after download.
 - D21 (Hull loss minutes 1 to 2 % lower than the old report) is not answered: the seconds explain only 0.19 % of Hull's loss minutes.
 - bi-builder to confirm: the verbatim text of `[PL CUs]` and `[UL CUs]` in the workbook.
-- Decisions that stay open: whole minutes or seconds; micro stoppages in or out; remainder as `Not Logged` or only shown.
+- Still open after 2026-11-24 (details in section 9): where Reckitt wants the remainder (its own files keep `Uncounted Loss` outside UPDT); whether `Process Failure Time` counts in UPDT; whether Rejects belong in the 100 %; visible category in the UPDT bar; history rewrite for exact seconds; size of the micro stoppages over a full month; whether `Micro Stoppage` is the rule book's minor stops.
+- Weinheim is left out of the discussion with Reckitt until its source is validated. Its numbers stay in this document as measured.
+
+## 8. Findings after the first version (2026-11-24)
+
+### 8.1 Dropped groups: a filter, not a rule
+- The step `Filtered Rows3` in all three templates (EU, Hull, Nottingham in `downloads/pbix_template/`, read in memory) keeps only `Not Logged`, `Planned Loss` and `Unplanned Loss`. Our build does the same ([b7-loss-rows.js:13-17, 228-231](../scripts/vfc/b7-loss-rows.js)).
+- So `Micro Stoppage`, "Production not scheduled" and "NPD/Capex & Trials" never reach the report. No Power BI rule names micro stoppage. The only hit for the word in the templates is a Mira replacement `Microfermate` to `Minor Stops`.
+- Size: Hull raw days 2026-11-08 to 2026-11-12 hold 393 `Micro Stoppage` rows, 350 min on B2 Auto. Nottingham raw days hold none. Full month not measured (the dropped rows are not in the lake).
+- `Minor Stops` is something else: an operator-booked subgroup under `Unplanned Loss`. It is kept and shows in the workbook (for example 7.9 % on Nottingham S11).
+- The rule book defines Minor Stops as any stop under 10 minutes, unplanned (v1 May 2026 p. 53; v3 August 2026 slide 8). It does not mention "micro". That `Micro Stoppage` is the same thing is a reading, not stated.
+- The rule book says production not scheduled and NPD/CapEx do not impact OEE (v1 p. 52): dropping those two is consistent with it.
+
+### 8.2 Not Logged
+- It is a loss reason booked on a stop, and it is sometimes there and sometimes not. October lake files: Hull 65 events, Nottingham 102, Weinheim 0, Chartres has no such group. (Chartres and Tuzla load a remainder as `Not Logged` by construction, section 5.)
+- Tableau and Power BI both add it to unplanned loss (section 3).
+- The Nottingham Power BI report has a measure `Rate Loss calculation` = 1 - (Loss % CU excluding Not Logged + OEE % (Weighted)). Reckitt already computes the remainder as a "rate loss" there. Where that measure is shown is not known.
+- The rule book has nothing on Not Logged. A derived remainder must not reuse the name (it would mix with the real value from the data).
+
+### 8.3 Reckitt rule files
+- RPS Manufacturing KPI Rule Book v1 (May 2026, p. 49 to 58): OEE = Up Time / Scheduled Time, PDT = planned losses / Scheduled Time, UPDT = unplanned losses / Scheduled Time. Scheduled Time = Operating Time + Planned Losses; Operating Time = Up Time + Unplanned Losses. So the parts add to 100 % by definition. The aggregation example (p. 58) adds to 100.0 with Rejects as a fourth part: 70.4 + 15.8 + 13.5 + 0.3. Nothing on seconds or rounding. Page 54 has typos (566 against 556): do not quote its percentages.
+- `downloads/RULE/` (git-ignored, read 2026-11-24): `KPI Rule Book OEE.pdf` (version 3, August 2026, 22 slides), `OEE Validation Rules.xlsx`, `OEE Template _Example_RPS.xlsx`.
+  - The PDF has no 100 % rule and no `Uncounted Loss`. New against v1: the `Rejects` loss row is gone, two legal rows are merged, nominal speed corrections apply retroactively for the year.
+  - Validation file, rule 1: OEE + PDT + UPDT + Uncounted Loss = 100 %. Percentages must be between 0 and 100 %, except Reduced Speed (-100 to 100 %).
+  - Template: the column `Unrecorded` (comment: "Uncounted Loss") is the formula 100 % minus OEE, PDT, UPDT and Rejects, outside UPDT. It is negative in 44 of 120 rows with numbers (smallest -3.5 %). UPDT sums the columns Lack Of Resources to Others; `Process Failure Time` is not in that sum although the validation rule counts it in UPDT.
+  - `Process Failure Time` (Level 2 and 3 `Process Failure`, unplanned): "an unexpected process stoppage of greater than 10 mins except the conditions explained in breakdown". Our EU Daily Losses data has no such subgroup.
+  - In the loaded EU Daily Losses table (whole minutes, all months in that file): Others 5,047 h, Reduced Speed 1,065 h, Not Logged 1,234 h; Refilling Materials is Planned Loss (11,001 h against 37 h unplanned), as in the template.
+
+## 9. Decision of 2026-11-24 and what follows
+
+Reckitt decided in the meeting: OEE, PDT and UPDT must close to 100 %.
+- The remainder is `1 - OEE - PDT - UPDT` over the same denominator, put into `Reduced Speed` (working choice; `Others` was also allowed), negative when the parts exceed 100 % (Chartres). It is never stored in a table or file: a Tableau calculation at read time.
+- The dropped seconds must be added (section 6, rule at data level).
+- The dropped micro stoppages must be added and booked as `Minor Stops`.
+
+Effect on section 6: step 2 (load the remainder as `Not Logged` in the flows) is decided against. Step 1 stays, but the remainder is shown as `Reduced Speed`, not as a new `Unaccounted %` part. The exact-seconds change is now wanted, not optional. Both flow changes are still backlog, nothing is built: `NOTES.md` "Backlog from James, 2026-11-24" and `session_handover/oee-updt-pdt-handover.md` (B1 to B3).
+
+Known cost of the choice: the remainder is added to the Reduced Speed that operators booked themselves, so that bar then mixes booked and derived time. The share of booked Reduced Speed against capacity is not measured. Reckitt's own files keep the remainder as `Uncounted Loss` outside UPDT: the question where it should go is drafted for Reckitt, not answered.
