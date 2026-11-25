@@ -5,6 +5,8 @@
 var SITE = 'Chartres';
 var DATA_SOURCE = 'Excel';
 var HOUR_MS = 3600000;
+// Target bucket used for the sub group Cleaning.
+var CLEANING_BUCKET = 'Start up and Sanitisation';
 // The losses of a day go to the plan shift with the most Temps (ties: the
 // first of this list). No plan slot that day: Morning at 05:00.
 var SHIFT_ORDER = ['Morning', 'Afternoon', 'Night'];
@@ -113,7 +115,9 @@ function names(column) {
   var sub = rule ? rule[2] : 'Not Logged';
   var machineLoss = rule !== null && group === 'Unplanned Loss' &&
     MACHINE_LOSS.test(column);
-  var desc = machineLoss ? column.replace(new RegExp(rule[0]), '') : column;
+  // "&& rule" only tells the editor that rule is set here.
+  var desc = machineLoss && rule ?
+    column.replace(new RegExp(rule[0]), '') : column;
   return {
     group: group,
     sub: sub,
@@ -143,12 +147,8 @@ keys.slice(first + 1, last).forEach(function (name) {
 });
 
 var slots = msg.slots;
-var main = null;
-slots.forEach(function (slot) {
-  if (main === null || slot.time > main.time) {
-    main = slot;
-  }
-});
+var tor = num(base.TOR);
+var capacity = msg.day.capacity;
 var lossShift = shiftOfLosses(slots);
 var dmy = iso.slice(8, 10) + '/' + iso.slice(5, 7) + '/' + iso.slice(0, 4);
 var targetKeyDate = '01/' + iso.slice(5, 7) + '/' + iso.slice(0, 4);
@@ -157,14 +157,18 @@ var lossMinutes = 0;
 columns.forEach(function (column) {
   var minutes = num(base[column]);
   lossMinutes += minutes;
-  if (minutes < 0) {
+  // The site balances a day with a negative NR: loaded. Others are not.
+  if (minutes < 0 && column !== 'NR') {
     notes.push('negative loss not loaded: ' + column + ' ' + minutes);
+    return;
   }
-  if (minutes <= 0) {
+  if (!minutes) {
     return;
   }
   var n = names(column);
-  var percent = targets[n.sub];
+  // Cleaning has no target of its own (user, 2026-11-25).
+  var bucket = n.sub === 'Cleaning' ? CLEANING_BUCKET : n.sub;
+  var percent = targets[bucket];
   var out = {
     Date: msg.day.dayNumber,
     Time: lossShift.start,
@@ -185,13 +189,14 @@ columns.forEach(function (column) {
     'Product Key': null,
     'Volume Key': dmy + ' ' + machine + ' ' + n.group + ' ' + n.sub + ' ' +
       n.desc,
-    'Loss Units': main && main.speed ? main.speed * minutes : null,
+    'Loss Units': tor && capacity ? minutes * capacity / tor : null,
     'Time in Mins': minutes,
     'Equipment Loss Key': machine + ' ' + n.desc,
     Equipment: n.equipment,
     'Lvl 3 Loss Name': n.desc,
     'Loss Target Key': unique + ' ' + n.sub + ' ' + targetKeyDate,
-    Value: null,
+    Value: percent === undefined ? null :
+      Math.round(percent * 10000) / 10000,
     'Volume Total': msg.day.capacity,
     'Loss Final Level': n.desc,
     Dept: line.dept,
@@ -213,7 +218,6 @@ columns.forEach(function (column) {
 
 // The rules of the entry form: the rows are loaded, a failure is noted.
 var top = num(base.TOP);
-var tor = num(base.TOR);
 var tu = num(base.TU);
 var closed = num(base['Total Temps Fermeture']);
 var slotTime = slots.reduce(function (sum, slot) {

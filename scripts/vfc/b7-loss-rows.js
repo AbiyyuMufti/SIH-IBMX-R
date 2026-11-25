@@ -33,11 +33,15 @@ var HULL_FINAL = [
   ['Operater Asset Care', 'Operator Asset Care'],
   ['Beakdown - Mechanical', 'Breakdown']
 ];
+// A stop under 10 minutes that the report queries dropped. Reckitt
+// (2026-11-25): it is a minor stop. The source gives it no loss units.
+var MICRO = 'Micro Stoppage';
 // Steps of each site, in the order of its query: text replacements before
 // the volume key (keyReplace, groupBefore), after the correction join
 // (afterJoin), Text.Proper (proper), the final subgroup list (final).
 var RULES = {
   Hull: {
+    microStops: true,
     breakdownTypes: true,
     earlyFilter: true,
     keyReplace: BREAKDOWN,
@@ -108,6 +112,7 @@ var rule = RULES[site] || RULES.Weinheim;
 var rows = Array.isArray(msg.payload) ? msg.payload : [];
 var vcMap = flow.get('vc_' + site + '_' + msg.month) || {};
 var capMap = flow.get('cap_' + site + '_' + msg.month) || {};
+var timeMap = flow.get('time_' + site + '_' + msg.month) || {};
 var equipMap = flow.get('equip_' + site) || {};
 var targets = flow.get('targets_' + site) || {};
 var shiftMap = flow.get('shiftMap') || {};
@@ -147,11 +152,6 @@ function proper(text) {
 // The csv node leaves empty cells out of the row: an empty text is ''.
 function asText(value) {
   return value === undefined || value === null ? '' : String(value);
-}
-
-function minutes(value) {
-  var parts = /^(\d+):(\d{2}):(\d{2})$/.exec(String(value).trim());
-  return parts ? Number(parts[1]) * 60 + Number(parts[2]) : null;
 }
 
 // "H:MM:SS" (hours can pass 24) -> seconds, with the seconds of the file.
@@ -211,6 +211,11 @@ rows.forEach(function (row) {
   var sub = asText(row.OEELossLvl3SubGroup);
   var desc = asText(row.OEELossLvl3Desc);
   var breakdownTypes = rule.breakdownTypes ? sub : null;
+  var micro = rule.microStops === true && group === MICRO;
+  if (micro) {
+    group = 'Unplanned Loss';
+    sub = 'Minor Stops';
+  }
   sub = replaceAll(sub, rule.keyReplace);
   group = replaceAll(group, rule.groupBefore);
   if (rule.earlyFilter &&
@@ -232,6 +237,8 @@ rows.forEach(function (row) {
   group = replaceAll(group, rule.groupAfter);
   sub = rule.proper ? proper(sub) : sub;
   sub = replaceAll(sub, rule.final);
+  // "Minor Stops" must not pass the rule Minor Stop -> Minor Stops again.
+  sub = micro ? 'Minor Stops' : sub;
   var unique = machine + '-' + site;
   var part = rule.cutPart ? asText(row.PartName).slice(rule.cutPart) :
     asText(row.PartName);
@@ -249,16 +256,20 @@ rows.forEach(function (row) {
   if (value === null) {
     count.noTarget++;
   }
-  var duration = minutes(row.Duration);
   var durationSeconds = seconds(row.Duration);
+  var duration = durationSeconds === null ? null : durationSeconds / 60;
+  var capacity = capMap[machine + ' ' + daily];
+  var dayTime = timeMap[machine + ' ' + daily];
   var units = null;
-  if (correction && correction.u !== null && correction.m &&
+  if (micro && duration !== null && capacity && dayTime) {
+    // Speed of the machine that day, as the Chartres rule.
+    units = duration * capacity / dayTime;
+  } else if (correction && correction.u !== null && correction.m &&
       duration !== null) {
     units = correction.u * duration / correction.m;
   } else {
     count.noUnits++;
   }
-  var capacity = capMap[machine + ' ' + daily];
   equipment.forEach(function (name) {
     if (name === null) {
       count.noEquip++;
@@ -283,7 +294,7 @@ rows.forEach(function (row) {
       'Product Key': unique + ' ' + part,
       'Volume Key': volumeKey,
       'Loss Units': units,
-      'Time in Mins': durationSeconds === null ? null : durationSeconds / 60,
+      'Time in Mins': duration,
       'Equipment Loss Key': machine + ' ' + desc,
       'Equipment': name,
       'Lvl 3 Loss Name': desc,
@@ -300,6 +311,7 @@ rows.forEach(function (row) {
 });
 flow.set('vc_' + site + '_' + msg.month, undefined);
 flow.set('cap_' + site + '_' + msg.month, undefined);
+flow.set('time_' + site + '_' + msg.month, undefined);
 
 var text = site + ' ' + msg.month + ': read ' + count.read + ' rows, kept ' +
   out.length + ' (duplicate starts ' + count.dupes + ', early filter ' +

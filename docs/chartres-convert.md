@@ -193,3 +193,10 @@ Local only, not uploaded. Changes vs run12: `Good Parts` = `Volume - Déchets`; 
 
 ## Run14 (2026-11-10)
 Local, not uploaded. Same rules as run13, plus: a day that sits in two workbooks of one line (the 2025 and the 2026 file) is loaded once when the copies are identical, and listed in `duplicates.csv` (`status`) when they differ. Found: CUMULUS and ZEUS 2026-01-03 and 2026-01-04 (identical), which run13 loaded twice. Run14 vs run13: only the 2026-01 files of Plan_OPT_EU, Time_Utilisation_EU, Daily_Losses_EU, Volume_CoV_EU and the filler change (7,334 days, 22,639 plan, 78,913 loss rows). Upload those files over the lake ones (user's go). Live feed: [chartres-live.md](chartres-live.md).
+
+## Since 2026-11-26 (replaces the rules above where they differ)
+- `Loss Units` = loss minutes x day `Capacity` / day `TOR` (the site's way).
+- A negative `NR` is loaded as a negative `Not Logged` row. Other negative columns are still not loaded.
+- `Organisation Autre` = `Others`, Unplanned Loss.
+- `Value` = loss target in percent points; `Cleaning` takes the `Start up and Sanitisation` target.
+- Checked: October 2026, 14 EU lines, OEE + PDT + UPDT equals the Breakfast Report on every line (site 99.69).

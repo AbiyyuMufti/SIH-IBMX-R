@@ -261,6 +261,10 @@ const notInCategory = new Map();
 const MACHINE_LOSS = /^(Dysf|Pannes?|Réglages?) /;
 const toEnglish = (s) => WORD_EN.reduce((t, [re, en]) => t.replace(re, en), s);
 function levels(line, name) {
+  // Counted as Others (unplanned), as the Breakfast Report (user, 2026-11-25).
+  if (name === 'Organisation Autre') {
+    return { l3: 'Other', l2: 'Others', l1: 'Unplanned losses', machine: false, from: 'user rule' };
+  }
   const row = catByLine[key(line)]?.get(name) ?? catAll.get(name);
   if (row) {
     return { l3: toEnglish(row[1] || name), l2: row[3], l1: row[5], machine: MACHINE_LOSS.test(name), from: 'Category' };
@@ -648,23 +652,24 @@ for (const f of files.filter((x) => YEARS.includes(x.year))) {
     });
     sum.util += 1;
 
-    // Losses: one row per loss column with minutes; speed of the product with most time.
-    const main = slots.reduce((a, s) => (s.time > (a?.time ?? -1) ? s : a), null);
+    // Losses: one row per loss column with minutes; units the site's way, minutes x capacity / TOR.
     const lossShift = shiftOfLosses(slots);
     let lossMinutes = 0;
     for (const i of lossCols) {
       const minutes = num(r[i]);
       lossMinutes += minutes;
-      if (minutes < 0) {
+      // The site balances a day with a negative NR: loaded. Others are not.
+      const skipped = minutes < 0 && i !== col('NR');
+      if (skipped) {
         checks.push([f.path.slice(ROOT.length + 1), iso, 'negative loss not loaded', `${h[i]} ${minutes}`]);
       }
-      if (minutes <= 0) {
+      if (skipped || !minutes) {
         continue;
       }
       const lv = levels(machine, h[i]);
       const group = GROUP[lv.l1] ?? lv.l1;
       const sub = SUB[lv.l2] ?? lv.l2;
-      const target = targetData.byLine[key(machine)]?.[iso.slice(0, 7)]?.[sub] ?? null;
+      const target = targetData.byLine[key(machine)]?.[iso.slice(0, 7)]?.[sub === 'Cleaning' ? 'Start up and Sanitisation' : sub] ?? null;
       const md = masterdata(machine, h[i], lv);
       const equipment = md?.name ?? lv.l3;
       const mp = lv.machine ? machinePart(machine, h[i], equipment) : null;
@@ -715,13 +720,13 @@ for (const f of files.filter((x) => YEARS.includes(x.year))) {
         Comment: null,
         'Product Key': null,
         'Volume Key': `${dmy(iso)} ${machine} ${group} ${sub} ${l3}`,
-        'Loss Units': main?.speed ? main.speed * minutes : null,
+        'Loss Units': tor && capacityDay ? (minutes * capacityDay) / tor : null,
         'Time in Mins': minutes,
         'Equipment Loss Key': `${machine} ${l3}`,
         Equipment: lv.machine ? equipment : 'Unclassed',
         'Lvl 3 Loss Name': l3,
         'Loss Target Key': `${unique} ${sub} 01/${iso.slice(5, 7)}/${iso.slice(0, 4)}`,
-        Value: null,
+        Value: target === null ? null : Math.round(target * 1e6) / 1e4,
         'Volume Total': capacityDay,
         'Loss Final Level': l3,
         ...machineCols,

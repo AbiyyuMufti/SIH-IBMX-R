@@ -47,8 +47,12 @@ const formatCols = [
 // then our own. The Chartres conversion uses them too (2026-11-05). The SIH
 // flow keeps the schemas above (shortcut: two schemas per table until the
 // SIH flow gets the new columns too).
+// Since 2026-11-26 the report tables keep the seconds: these are DOUBLE.
+const EXACT = ['Total Time', 'Planned OpT', 'OEE Time'];
+
 export const pbiPlanSchema = [
-  ...reportPlanSchema.slice(0, 17),
+  ...reportPlanSchema.slice(0, 17)
+    .map(([name, type]) => [name, EXACT.includes(name) ? D : type]),
   ...str(['Dept', 'Area', 'Product Type']),
   ['Defect Parts', I],
   ['OEE', D],
@@ -100,14 +104,14 @@ export const reportLossSchema = [
 ];
 
 // Segun's order; Merged, ShiftName - Copy and Volume Key.1 are left out
-// (not used, decision of the user 2026-10-30). Duration is whole minutes,
+// (not used, decision of the user 2026-10-30). Duration keeps the seconds,
 // Value a number. Shift Time is ours.
 export const pbiLossSchema = [
   ['Date', DATE],
   ['Time', TS],
   ...str(['MachineName', 'PartName', 'ShiftName', 'OEELossLvl3Group',
     'OEELossLvl3SubGroup', 'OEELossLvl3Desc']),
-  ['Duration', I],
+  ['Duration', D],
   ...str(['SiteName', 'Unique Machine Name', 'Breakdown Types']),
   ['ShiftStartDate', DATE],
   ...str(['Comment', 'Product Key', 'Volume Key']),
@@ -211,9 +215,9 @@ export const euOeeFactSchema = [
   ...str(['AreaName', 'PartName']),
   ['Good Parts', I],
   ['Capacity', D],
-  ['Total Time', I],
-  ['Planned OpT', I],
-  ['OEE Time', I],
+  ['Total Time', D],
+  ['Planned OpT', D],
+  ['OEE Time', D],
   ['Downtime Units', D],
   ['Product Key', S],
   ['UPDT Target', D],
@@ -232,7 +236,7 @@ export const euOeeFactSchema = [
   ['Event Date', DATE],
   ['Time', TS],
   ...str(['OEELossLvl3Group', 'OEELossLvl3SubGroup', 'OEELossLvl3Desc']),
-  ['Duration', I],
+  ['Duration', D],
   ...str(['Breakdown Types', 'Comment', 'Volume Key']),
   ['Loss Units', D],
   ...str(['Equipment', 'Loss Target Key']),

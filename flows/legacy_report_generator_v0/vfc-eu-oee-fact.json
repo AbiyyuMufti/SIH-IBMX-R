@@ -233,15 +233,15 @@
       },
       {
         "column": "Total Time",
-        "type": "INT64"
+        "type": "DOUBLE"
       },
       {
         "column": "Planned OpT",
-        "type": "INT64"
+        "type": "DOUBLE"
       },
       {
         "column": "OEE Time",
-        "type": "INT64"
+        "type": "DOUBLE"
       },
       {
         "column": "Downtime Units",
@@ -337,7 +337,7 @@
       },
       {
         "column": "Duration",
-        "type": "INT64"
+        "type": "DOUBLE"
       },
       {
         "column": "Breakdown Types",

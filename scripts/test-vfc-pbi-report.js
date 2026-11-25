@@ -217,8 +217,8 @@ check(/In EU Report false: 2 rows/.test(logText(stats)), 'scope: the log counts 
 const first = plan.find((r) => r.date === '2026-09-01' && r.part_name.startsWith('NFC'));
 check(first.unique_machine_name === 'B2 Auto-Hull' && first.product_key === 'B2 Auto-Hull NFC 12 X 100ML',
   'plan: unique machine name, product key; trailing spaces of the part name are removed: ' + JSON.stringify(first.product_key));
-check(first.total_time === 600 && first.planned_opt === 570 && first.oee_time === 260,
-  `plan: minutes without seconds (10:00:00, 09:30:45, 04:20:59): ${first.total_time}, ${first.planned_opt}, ${first.oee_time}`);
+check(first.total_time === 600 && first.planned_opt === 570.75 && Math.abs(first.oee_time - (260 + 59 / 60)) < 1e-9,
+  `plan: minutes with the seconds (10:00:00, 09:30:45, 04:20:59): ${first.total_time}, ${first.planned_opt}, ${first.oee_time}`);
 check(first.good_parts === 1500 && first.capacity === 2400.5 && first.downtime_units === 120.25 &&
   first.area_name === 'Hull Liquids' && first.site_name === 'Hull', 'plan: numbers and names');
 check(first.shift_name === 'Day', 'plan: shift name mapped from the Shift Patterns file');
@@ -360,15 +360,15 @@ check(stats.errors.length === 0, 'losses: no error: ' + stats.errors.join(' | ')
 check(JSON.stringify(tableWrites(stats)) === JSON.stringify([outPath('Daily_Losses_EU', 'Hull', '2026-09')]),
   'losses: one file per site and month: ' + tableWrites(stats).join(', '));
 let loss = rowsOf(stats, LOSS);
-check(loss.length === 6, `losses: 6 rows (duplicate start, Micro Stoppage and B1 - Auto are left out; the duplicate equipment key doubles one row): ${loss.length}`);
+check(loss.length === 7, `losses: 7 rows (duplicate start and B1 - Auto are left out; the duplicate equipment key doubles one row): ${loss.length}`);
 check(loss.filter((r) => !r.in_eu).map((r) => r.machine_name).join() === '4 Tonne', 'losses scope: 4 Tonne is In EU Report false');
 loss = loss.filter((r) => r.in_eu);
 const cap = loss.find((r) => r.loss_lvl3_desc === 'Capper');
 check(cap.loss_lvl3_sub_group === 'Breakdown' && cap.breakdown_types === 'Breakdown - Mechanical',
   'losses: subgroup Breakdown, the raw subgroup kept in breakdown_types: ' + cap.loss_lvl3_sub_group);
-check(cap.duration === 30 && cap.date === '2026-09-01' && cap.time === '08:15:00' && cap.shift_start_date === '2026-09-01',
-  `losses: duration in whole minutes (00:30:45 gives 30), date and time: ${cap.duration} ${cap.date} ${cap.time}`);
-check(Math.abs(cap.loss_units - 9000 * 30 / 180) < 1e-9, 'losses: loss units = correction units (rounded) x duration / correction minutes: ' + cap.loss_units);
+check(cap.duration === 30.75 && cap.date === '2026-09-01' && cap.time === '08:15:00' && cap.shift_start_date === '2026-09-01',
+  `losses: duration with the seconds (00:30:45 gives 30.75), date and time: ${cap.duration} ${cap.date} ${cap.time}`);
+check(Math.abs(cap.loss_units - 9000 * 30.75 / 180) < 1e-9, 'losses: loss units = correction units (rounded) x duration / correction minutes: ' + cap.loss_units);
 check(cap.equipment === 'Capper Head' && cap.shift_name === 'Day',
   'losses: equipment, mapped shift and the raw shift name');
 check(cap.value === 2 && Math.abs(cap.target - 0.02) < 1e-9 && cap.loss_target_key === 'B2 Auto-Hull Breakdown 01/09/2026',
@@ -389,9 +389,14 @@ check(minor.length === 2 && minor.map((r) => r.equipment).sort().join() === 'Fil
 const minorRow = loss.find((r) => r.loss_lvl3_group === 'Unplanned Loss' && r.time === '12:00:00');
 check(minorRow.loss_lvl3_sub_group === 'Minor Stops' && minorRow.loss_units === null && minorRow.shift_name === null,
   'losses: Text.Proper and the list give Minor Stops, no correction gives no loss units, an unknown shift is empty');
+const micro = loss.find((r) => r.loss_lvl3_desc === 'Tiny');
+check(micro.loss_lvl3_group === 'Unplanned Loss' && micro.loss_lvl3_sub_group === 'Minor Stops' &&
+  micro.breakdown_types === 'Other' && micro.duration === 1 &&
+  micro.loss_units > 0 && micro.loss_units < micro.volume_total,
+  'losses: Micro Stoppage becomes Minor Stops with units from the day speed: ' + micro.loss_units);
 const lack = loss.find((r) => r.date === '2026-09-02');
 check(lack.loss_lvl3_sub_group === 'Lack Of Resources' && lack.value === 8, 'losses: Lack of resources becomes Lack Of Resources, target found: ' + lack.loss_lvl3_sub_group);
-check(/CHECK Hull 2026-09: read 8 rows, kept 6/.test(logText(stats)) && /duplicate starts 1/.test(logText(stats)), 'losses: the check log counts rows and duplicates');
+check(/CHECK Hull 2026-09: read 8 rows, kept 7/.test(logText(stats)) && /duplicate starts 1/.test(logText(stats)), 'losses: the check log counts rows and duplicates');
 
 stats = await run(lossJob(['Nottingham']), { lake: lossLake() });
 loss = rowsOf(stats, LOSS);
@@ -415,7 +420,7 @@ noVc.delete(`${SRC}/volume_loss_correction/site=Hull/volume_loss_correction_2026
 noVc.delete(`${SRC}/plan_opt/site=Hull/plan_opt_2026-09.csv`);
 stats = await run(lossJob(['Hull']), { lake: noVc });
 loss = rowsOf(stats, LOSS);
-check(loss.length === 6 && loss.every((r) => r.loss_units === null && r.volume_total === null),
+check(loss.length === 7 && loss.every((r) => r.loss_units === null && r.volume_total === null),
   'losses: without a correction and a plan OPT file the rows are still built, loss units and volume total empty');
 const noEq = lossLake();
 noEq.delete(`${REF}/equipment_coding/site=Hull/Hull_Equipment.csv`);
@@ -423,7 +428,7 @@ stats = await run(lossJob(['Hull', 'Weinheim']), { lake: noEq });
 check(tableWrites(stats).length === 1 && /FAILED, NOTHING WRITTEN: equipment_coding Hull/.test(logText(stats)),
   'losses: no equipment file for a site: that site is skipped and logged, the other is built');
 stats = await run(lossJob(['Hull']), { lake: lossLake(), write: false });
-check(tableWrites(stats).length === 0 && /DRY RUN: Daily_Losses_EU 6 rows/.test(logText(stats)), 'losses dry run: nothing written');
+check(tableWrites(stats).length === 0 && /DRY RUN: Daily_Losses_EU 7 rows/.test(logText(stats)), 'losses dry run: nothing written');
 stats = await run({ tables: ['Plan_OPT_EU', 'Daily_Losses_EU'], sites: ['Hull'], from: '2026-09', to: '2026-09' }, { lake: lossLake() });
 check(tableWrites(stats).length === 2, 'plan OPT and losses in one job: both written (the shared setup is run once per site)');
 
@@ -434,8 +439,8 @@ check(tableWrites(stats).length === 2, 'plan OPT and losses in one job: both wri
 const TABLEAU = {
   [PLAN]: [
     ['Date', 'DATE'], ['AreaName', 'UTF8'], ['MachineName', 'UTF8'], ['ShiftName', 'UTF8'],
-    ['PartName', 'UTF8'], ['Good Parts', 'INT64'], ['Capacity', 'DOUBLE'], ['Total Time', 'INT64'],
-    ['Planned OpT', 'INT64'], ['OEE Time', 'INT64'], ['Downtime Units', 'DOUBLE'], ['SiteName', 'UTF8'],
+    ['PartName', 'UTF8'], ['Good Parts', 'INT64'], ['Capacity', 'DOUBLE'], ['Total Time', 'DOUBLE'],
+    ['Planned OpT', 'DOUBLE'], ['OEE Time', 'DOUBLE'], ['Downtime Units', 'DOUBLE'], ['SiteName', 'UTF8'],
     ['Unique Machine Name', 'UTF8'], ['Product Key', 'UTF8'], ['UPDT Target', 'DOUBLE'],
     ['PDT Target', 'DOUBLE'], ['OEE Target', 'DOUBLE'], ['Dept', 'UTF8'], ['Area', 'UTF8'], ['Product Type', 'UTF8'],
     ['Defect Parts', 'INT64'], ['OEE', 'DOUBLE'], ['Shift Colour', 'UTF8'], ['ShiftStartTime', 'TIMESTAMP_MILLIS'],
@@ -452,7 +457,7 @@ const TABLEAU = {
   [LOSS]: [
     ['Date', 'DATE'], ['Time', 'TIMESTAMP_MILLIS'], ['MachineName', 'UTF8'], ['PartName', 'UTF8'],
     ['ShiftName', 'UTF8'], ['OEELossLvl3Group', 'UTF8'],
-    ['OEELossLvl3SubGroup', 'UTF8'], ['OEELossLvl3Desc', 'UTF8'], ['Duration', 'INT64'],
+    ['OEELossLvl3SubGroup', 'UTF8'], ['OEELossLvl3Desc', 'UTF8'], ['Duration', 'DOUBLE'],
     ['SiteName', 'UTF8'], ['Unique Machine Name', 'UTF8'], ['Breakdown Types', 'UTF8'],
     ['ShiftStartDate', 'DATE'], ['Comment', 'UTF8'], ['Product Key', 'UTF8'], ['Volume Key', 'UTF8'],
     ['Loss Units', 'DOUBLE'], ['Equipment', 'UTF8'], ['Loss Target Key', 'UTF8'], ['Value', 'DOUBLE'],
@@ -482,13 +487,13 @@ Object.keys(TABLEAU).forEach((node) => {
     `${node}: every row has exactly the columns of the schema (${rows.length} rows)`);
 });
 const planRaw = rawRowsOf(stats, PLAN).find((r) => r.PartName.startsWith('NFC') && r.Date === 20697);
-check(planRaw['Total Time'] === 600 && planRaw['Good Parts'] === 1500 && planRaw['Planned OpT'] === 570,
-  'tableau plan row: Date is a day number (20697 = 2026-09-01), whole-number columns');
+check(planRaw['Total Time'] === 600 && planRaw['Good Parts'] === 1500 && planRaw['Planned OpT'] === 570.75,
+  'tableau plan row: Date is a day number (20697 = 2026-09-01), exact minutes');
 const lossRaw = rawRowsOf(stats, LOSS).find((r) => r.OEELossLvl3Desc === 'Capper');
 check(lossRaw.Date === 20697 && lossRaw.ShiftStartDate === 20697 && lossRaw.Time === 29700000,
   'tableau loss row: Date and ShiftStartDate are day numbers, Time is the ms of the day (08:15:00)');
-check(lossRaw.Duration === 30 && lossRaw['Time in Mins'] === 30.75,
-  'tableau loss row: Duration in whole minutes, Time in Mins keeps the seconds (00:30:45)');
+check(lossRaw.Duration === 30.75 && lossRaw['Time in Mins'] === 30.75,
+  'tableau loss row: Duration with seconds, Time in Mins keeps the seconds (00:30:45)');
 check(lossRaw['Shift Time'] === 'Day' && lossRaw.ShiftName === 'Day' && lossRaw['Equipment Loss Key'] === 'B2 Auto Capper' &&
   lossRaw['Lvl 3 Loss Name'] === 'Capper' && lossRaw['Loss Final Level'] === 'Capper' && lossRaw.Value === 2,
   'tableau loss row: Shift Time, Equipment Loss Key, Lvl 3 Loss Name, Value as a number (2)');

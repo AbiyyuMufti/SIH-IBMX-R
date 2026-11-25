@@ -199,3 +199,8 @@ First run (2026-11-06, lake copy of the same day, 81 site periods, 56 files):
 Against the analysis (2,433 / 60, 5,464 / 102, 2 / 8): Hull losses -10 = plan keys with a null `ShiftName`; plan filler -27 Hull, -102 Nottingham, -8 Weinheim = all on the last losses day (5 Nov, Weinheim 4 Nov), whose plan was not in the lake yet. After adding the filler the gap script (`helper-blend-gap.py <lake copy>,<out>/report`) finds exactly these keys and nothing else. The lake copy was unchanged (303 files, same hashes), every filler schema equals its sibling, every measure sums to 0, no `In EU Report` is empty. Scope rule rows are more than the month estimate of the analysis because a November day file holds only its day: a line without losses that day takes the rule.
 
 Effect to know: Hull `D2` and `D3` have plan rows and never any loss row. Their plan capacity was dropped by the blend in the sheets with Losses as primary; with the filler it counts (losses scope keeps them, `In EU Report` true), so the loss % of those sheets goes down where D2 / D3 ran.
+
+## Since 2026-11-26 (history rewrite; replaces older text above where it differs)
+- `Total Time`, `Planned OpT`, `OEE Time` (plan) and `Duration` (losses) keep the seconds and are DOUBLE.
+- Hull `Micro Stoppage` rows are loaded as Unplanned Loss, `Minor Stops` (Reckitt 2026-11-25). The source gives no loss units: units = minutes x day `Capacity` / day `Total Time` of the machine. `Breakdown Types` keeps `Micro Stoppage`.
+- History tool: `scripts/history-rewrite-run.sh` (patches the lake files, local only). Loss target there: the `*20261030*` glidepath files of `sharepoint/reference`; the lake still holds the older files.

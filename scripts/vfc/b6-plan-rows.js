@@ -80,7 +80,7 @@ function number(value) {
   return text === '' || isNaN(Number(text)) ? null : Number(text);
 }
 
-// "H:MM:SS" (hours can pass 24) -> {whole: minutes without seconds, exact}.
+// "H:MM:SS" (hours can pass 24) -> {exact: minutes with the seconds}.
 function minutes(value) {
   var parts = /^(\d+):(\d{2}):(\d{2})$/.exec(String(value).trim());
   if (!parts) {
@@ -88,7 +88,6 @@ function minutes(value) {
   }
   var base = Number(parts[1]) * 60 + Number(parts[2]);
   return {
-    whole: base,
     exact: base + Number(parts[3]) / 60
   };
 }
@@ -196,9 +195,9 @@ rows.forEach(function (row) {
     'PartName': part,
     'Good Parts': number(row['Good Parts']),
     'Capacity': number(row.Capacity),
-    'Total Time': total ? total.whole : null,
-    'Planned OpT': planned ? planned.whole : null,
-    'OEE Time': used ? used.whole : null,
+    'Total Time': total ? total.exact : null,
+    'Planned OpT': planned ? planned.exact : null,
+    'OEE Time': used ? used.exact : null,
     'Downtime Units': number(row['Downtime Units']),
     'SiteName': site,
     'Unique Machine Name': unique,
