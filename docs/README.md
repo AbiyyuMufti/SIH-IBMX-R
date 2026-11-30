@@ -58,6 +58,7 @@
 | [eu-oee-fact-run-rate.md](eu-oee-fact-run-rate.md) | Run Rate rows in `EU_OEE_Fact`: grain, columns, rules, checks | Live |
 | [eu-oee-fact-live-plan.md](eu-oee-fact-live-plan.md) | Plan for the live fact flows (decisions of 2026-11-11, updated for 65 columns) | Plan; built as eu-oee-fact-flows.md |
 | [oee-updt-pdt-100-percent.md](oee-updt-pdt-100-percent.md) | Why OEE, UPDT and PDT do not sum to 100 % in Tableau: how time is stored, definitions, traced numbers, cause, recommendation | Analysis 2026-11-24, nothing changed |
+| [breakdown-types-variants.md](breakdown-types-variants.md) | Typos and spelling variants of `Breakdown Types` (Hull, Nottingham), with recency and the proposed target spelling | Proposal 2026-11-25 |
 | [eu-oee-fact-flows.md](eu-oee-fact-flows.md) | The flows that write `EU_OEE_Fact` day files: tab `EU OEE Fact write`, the links from PBI report build, PBI report build 2 and Chartres live, proof, cutover, import | Built 2026-11-13, not imported |
 | [local-daily-refresh.md](local-daily-refresh.md) | Task on this PC: Provideam fetch after 07:10 UTC, build and upload of the EU_OEE_Fact month files, guards, rollback | Dry run ok; one-time task 2026-11-13 14:15 |
 | [report-scope.md](report-scope.md) | The EU report rules as data: `config/report_scope.csv` sets the column `In EU Report` of every report table (rows are no longer dropped for the EU) | Built 2026-10-27, proven offline on the real files; upload the file before the next VFC run |
