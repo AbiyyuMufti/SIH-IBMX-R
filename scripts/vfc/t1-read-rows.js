@@ -151,6 +151,20 @@ function reject(detail) {
 }
 
 var input = msg.payload;
+// The VFC public endpoint hands the body over as text or bytes (Chartres,
+// 2026-11-20): read it as JSON.
+if (input === undefined || input === null) {
+  input = msg.req && msg.req.body;
+}
+var isBytes =
+  Object.prototype.toString.call(input) === '[object Uint8Array]';
+if (typeof input === 'string' || isBytes) {
+  try {
+    input = JSON.parse(String(input));
+  } catch (e) {
+    return reject('the body is not JSON');
+  }
+}
 if (input && !Array.isArray(input) && Array.isArray(input.value)) {
   input = input.value;
 }

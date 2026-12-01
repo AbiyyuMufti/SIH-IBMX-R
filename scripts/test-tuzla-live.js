@@ -57,7 +57,9 @@ const FIRST = (t) => t.replace(/var FIRST_DAY = '[^']*';/, "var FIRST_DAY = '200
 const short = runNode('Read the rows', { payload: [{ 'Üretim Hattı': 'ACMA', Tarih: '2026-11-30' }] }, FIRST);
 assert.equal(short[1].statusCode, 400, 'a row without its columns is refused');
 
-const [days, answer] = runNode('Read the rows', { payload: input }, FIRST);
+// As the VFC public endpoint hands it over: JSON text.
+const [days, answer] = runNode('Read the rows', { payload: JSON.stringify(input) }, FIRST);
+assert.equal(runNode('Read the rows', { payload: Buffer.from(JSON.stringify(input)) }, FIRST)[1].statusCode, 200);
 assert.equal(answer.statusCode, 200);
 const built = Object.fromEntries(Object.keys(TUZLA_TABLES).map((t) => [t, []]));
 let facts = 0;
