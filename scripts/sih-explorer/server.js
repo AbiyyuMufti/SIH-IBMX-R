@@ -33,7 +33,7 @@ const SITE_TZ = {
   Chartres: 'Europe/Paris',
   Weinheim: 'Europe/Berlin',
   Mira: 'Europe/Rome',
-  Tuzla: 'Europe/Sarajevo',
+  Tuzla: 'Europe/Istanbul',
   STP: 'America/Chicago'
 };
 // SIH name -> report MachineName (the Config lines of 1.1 CONFIG).
