@@ -1,0 +1,2069 @@
+[
+  {
+    "id": "e2c8f.21ee79",
+    "type": "tab",
+    "label": "Tuzla live",
+    "disabled": false,
+    "allowCycles": false,
+    "info": "Power Automate sends the Template rows of the Tuzla workbook; the tab writes the report tables per line and day. Needs the Config tab. Generate the key on the http in node and set DRY_RUN in 2.1 SETTINGS."
+  },
+  {
+    "z": "e2c8f.21ee79",
+    "id": "e4b7e.238792",
+    "type": "comment",
+    "name": "[1] TRIGGERS",
+    "info": "STAGE 1 - the reference files (Machine Names, Glidepaths, Format List, report scope, loss names) are loaded when the tab starts (5 s after a deploy) and again every hour at minute 7. A request that arrives before they are loaded gets 503 and Power Automate sends it again.",
+    "x": 120,
+    "y": 40,
+    "wires": []
+  },
+  {
+    "z": "e2c8f.21ee79",
+    "id": "e895c.26b9c4",
+    "type": "link out",
+    "name": "to TRIGGER",
+    "mode": "link",
+    "links": [
+      "e6a6d.2520ab"
+    ],
+    "x": 200,
+    "y": 120,
+    "wires": []
+  },
+  {
+    "z": "e2c8f.21ee79",
+    "id": "ea84b.2852dd",
+    "type": "inject",
+    "name": "At start",
+    "topic": "",
+    "repeat": "",
+    "repeatEnd": "0",
+    "endTime": "0",
+    "offset": "NaN",
+    "once": true,
+    "properties": "",
+    "timezone": "UTC",
+    "betweentimesunit": "m",
+    "showNextExecution": false,
+    "powerMode": false,
+    "payload": "",
+    "payloadType": "date",
+    "onceDelay": "5",
+    "x": 100,
+    "y": 120,
+    "wires": [
+      [
+        "e895c.26b9c4"
+      ]
+    ]
+  },
+  {
+    "z": "e2c8f.21ee79",
+    "id": "ec73a.29ebf6",
+    "type": "link out",
+    "name": "to TRIGGER",
+    "mode": "link",
+    "links": [
+      "e6a6d.2520ab"
+    ],
+    "x": 240,
+    "y": 160,
+    "wires": []
+  },
+  {
+    "z": "e2c8f.21ee79",
+    "id": "ee629.2b850f",
+    "type": "inject",
+    "name": "Every hour",
+    "topic": "",
+    "repeat": "",
+    "repeatEnd": "0",
+    "endTime": "0",
+    "offset": "NaN",
+    "once": false,
+    "properties": "",
+    "timezone": "UTC",
+    "betweentimesunit": "m",
+    "showNextExecution": false,
+    "powerMode": false,
+    "payload": "",
+    "payloadType": "date",
+    "crontab": "7 * * * *",
+    "x": 120,
+    "y": 160,
+    "wires": [
+      [
+        "ec73a.29ebf6"
+      ]
+    ]
+  },
+  {
+    "z": "e2c8f.21ee79",
+    "id": "f0518.2d1e28",
+    "type": "comment",
+    "name": "[2] REQUEST",
+    "info": "STAGE 2 - /tuzla-live (POST) receives the Template rows of the last days as one list. 2.1 SETTINGS holds the dry-run switch. 2.2 answers 503 while the reference is not loaded. 2.3 answers 200 (or 400) and sends one message per line and day; they are paced, because two in flight can mix up the days of the written files. The key of the http in node is generated there after the import.",
+    "x": 120,
+    "y": 260,
+    "wires": []
+  },
+  {
+    "z": "e2c8f.21ee79",
+    "id": "f42f6.30505a",
+    "type": "http in",
+    "name": "/tuzla-live",
+    "endpoint": "/tuzla-live",
+    "method": "post",
+    "upload": false,
+    "access": "key",
+    "key": "",
+    "users": "",
+    "powerMode": false,
+    "x": 120,
+    "y": 300,
+    "wires": [
+      [
+        "f2407.2eb741"
+      ]
+    ]
+  },
+  {
+    "z": "e2c8f.21ee79",
+    "id": "e6a6d.2520ab",
+    "type": "link in",
+    "name": "TRIGGER",
+    "links": [
+      "e895c.26b9c4",
+      "ec73a.29ebf6"
+    ],
+    "x": 60,
+    "y": 340,
+    "wires": [
+      [
+        "f2407.2eb741"
+      ]
+    ]
+  },
+  {
+    "z": "e2c8f.21ee79",
+    "id": "f9fc3.351ba5",
+    "type": "link out",
+    "name": "to REFRESH",
+    "mode": "link",
+    "links": [
+      "f80d4.33828c"
+    ],
+    "x": 500,
+    "y": 360,
+    "wires": []
+  },
+  {
+    "z": "e2c8f.21ee79",
+    "id": "f2407.2eb741",
+    "type": "function",
+    "name": "2.1 SETTINGS (edit here)",
+    "func": "// Settings of the tab Tuzla live. In: a request of Power Automate (msg.req)\n// or the refresh trigger. Out 1: the request. Out 2: the reference refresh.\n// Edit the constants below. DRY_RUN true builds and logs the rows, writes none.\nvar DRY_RUN = true;\nvar SITE_NAME = 'Tuzla';\nvar SOURCE = 'excel';\n\nvar shared = glob.get('cfg');\nif (!shared || !shared.root) {\n  node.status({\n    fill: 'red',\n    shape: 'ring',\n    text: 'CONFIG not run'\n  });\n  node.error('CONFIG not run: open the Config tab and deploy it');\n  return null;\n}\n\nvar cfg = Object.assign({}, shared);\ncfg.site = SITE_NAME;\ncfg.source = SOURCE;\ncfg.dryRun = DRY_RUN;\ncfg.referenceFolder = shared.root + '/reference';\ncfg.liveFolder = shared.root + '/report';\nflow.set('cfg', cfg);\n\nnode.status({\n  fill: DRY_RUN ? 'yellow' : 'green',\n  shape: 'dot',\n  text: SITE_NAME + (DRY_RUN ? ' DRY RUN' : ' WRITE MODE')\n});\nif (msg.req) {\n  return [msg, null];\n}\nreturn [null, msg];\n",
+    "outputs": 2,
+    "language": "javascript",
+    "noerr": 0,
+    "x": 340,
+    "y": 340,
+    "wires": [
+      [
+        "f61e5.31e973"
+      ],
+      [
+        "f9fc3.351ba5"
+      ]
+    ]
+  },
+  {
+    "z": "e2c8f.21ee79",
+    "id": "ffc90.39e6f0",
+    "type": "link out",
+    "name": "to ANSWER",
+    "mode": "link",
+    "links": [
+      "fdda1.384dd7"
+    ],
+    "x": 720,
+    "y": 340,
+    "wires": []
+  },
+  {
+    "z": "e2c8f.21ee79",
+    "id": "f61e5.31e973",
+    "type": "function",
+    "name": "2.2 Check reference",
+    "func": "// Stops a request while the reference files are not loaded (after a deploy\n// the refresh needs a few seconds). In: msg.row. Out 1: the request goes on.\n// Out 2: answer 503, so Power Automate sends the row again.\nvar ready = flow.get('tuzla_ready');\nif (ready && ready.at) {\n  return [msg, null];\n}\n\nmsg.statusCode = 503;\nmsg.payload = {\n  status: 'not ready',\n  detail: 'reference files are loading, send again'\n};\nmsg.logLevel = 'warn';\nmsg.logText = 'not ready: reference files not loaded yet';\nreturn [null, msg];\n",
+    "outputs": 2,
+    "language": "javascript",
+    "noerr": 0,
+    "x": 580,
+    "y": 320,
+    "wires": [
+      [
+        "fbeb2.36b4be"
+      ],
+      [
+        "ffc90.39e6f0"
+      ]
+    ]
+  },
+  {
+    "z": "e2c8f.21ee79",
+    "id": "03a6e.3d1922",
+    "type": "link out",
+    "name": "to ANSWER",
+    "mode": "link",
+    "links": [
+      "fdda1.384dd7"
+    ],
+    "x": 940,
+    "y": 320,
+    "wires": []
+  },
+  {
+    "z": "e2c8f.21ee79",
+    "id": "fbeb2.36b4be",
+    "type": "function",
+    "name": "2.3 Read the rows",
+    "func": "// Reads the rows of the Tuzla workbook table (sheet Template, one row per\n// line, day, shift and order) as Power Automate sends them, a list.\n// Out 1: one message per line and day (msg.line, msg.iso, msg.rows).\n// Out 2: 400 for a bad payload, else a log line with the counts.\nvar SITE = 'Tuzla';\n// Days before this day come from the history load (scripts/tuzla-convert.js).\nvar FIRST_DAY = '2026-11-29';\n// Most rows in one request (the last 7 days of 6 lines are about 100).\nvar MAX_ROWS = 2000;\n// Shift names of the workbook (column Vardiya) to the report names.\nvar SHIFTS = {\n  'gunduz': 'Day',\n  'gece': 'Night'\n};\n// Table columns read (Excel table names; Power Automate keys are these).\nvar FIELDS = {\n  line: 'Üretim Hattı',\n  order: 'Sipariş Numarası',\n  date: 'Tarih',\n  shift: 'Vardiya',\n  code: 'Ürün Kodu',\n  product: 'Ürün Adı',\n  speed: 'Teorik Hat Hızı (adet/saat)',\n  start: 'Başlangıç Saati',\n  total: 'Toplam Operasyon Süresi (dk)',\n  good: 'Üretilen Miktar (adet)',\n  net: 'Net Operasyon Süresi',\n  runTime: 'Gerçekleşen Üretim Süresi (dk)'\n};\n// The loss columns in minutes, Formül Değişikliği to Fire (dk).\nvar LOSS_COLUMNS = [\n  'Formül Değişikliği',\n  'Ebat Değişikliği',\n  'Yemek',\n  'Çay',\n  'Analiz ve Kontroller',\n  'Planlı Bakım',\n  'Genel Temizlik & Hat Kontrol',\n  'Temizlik & Sanitasyon',\n  'Ambalaj, Etiket vs. Besleme',\n  'Yarı Mamül Besleme',\n  'Elektrik/Hava Kesintisi',\n  'Personel Bekleme',\n  'Üretim Planı Bekleme',\n  'Acil Durum Tahliye',\n  'Yarı Mamül Bekleme',\n  'Ambalaj, Etiket vs. Bekleme',\n  'Bitmiş Ürün Kalite Problemi',\n  'Yarı Mamül Kalite Problemi',\n  'Ambalaj, Etiket vs. Kalite Problemi',\n  'Makine Ayarı',\n  'Şişe Dizme Makine Arızası',\n  'Dolum Makinesi Arızası',\n  'Tarih Kodlama Makinesi Arızası',\n  'Etiket Makinesi Arızası',\n  'Kolileme Makinesi Arızası',\n  'Koli Barkod Basma Makinesi Arızası',\n  'Diğer Arızalar',\n  'Kısa Duruşlar',\n  'Hat Hızı Düşürme/Eksik Personel',\n  'Diğer Duruşlar',\n  'Düşük Hızda Çalışma',\n  'Diğer',\n  'Fire (dk)'\n];\nvar DAY_MS = 86400000;\nvar EXCEL_DAY_0 = Date.UTC(1899, 11, 30);\n\n// Column names compared without case, accents, spaces or the Excel newline.\nfunction key(name) {\n  return String(name)\n    .replace(/_x([0-9a-f]{4})_/gi, function (found, hex) {\n      return String.fromCharCode(parseInt(hex, 16));\n    })\n    .normalize('NFD')\n    .replace(/[̀-ͯ]/g, '')\n    .replace(/ı/g, 'i')\n    .replace(/\\s+/g, '')\n    .toLowerCase();\n}\n\nfunction text(value) {\n  if (value === undefined || value === null) {\n    return '';\n  }\n  return String(value).replace(/\\s+/g, ' ').trim();\n}\n\nfunction num(value) {\n  var t = text(value).replace(',', '.');\n  if (t === '') {\n    return 0;\n  }\n  var n = Number(t);\n  return isNaN(n) ? 0 : n;\n}\n\nfunction pad(n) {\n  return (n < 10 ? '0' : '') + n;\n}\n\n// A day: Excel serial number, ISO text or DD.MM.YYYY (DD/MM/YYYY).\nfunction isoDay(value) {\n  var t = text(value);\n  var m = t.match(/^(\\d{4})-(\\d{2})-(\\d{2})/);\n  if (m) {\n    return m[1] + '-' + m[2] + '-' + m[3];\n  }\n  m = t.match(/^(\\d{1,2})[./](\\d{1,2})[./](\\d{4})/);\n  if (m) {\n    return m[3] + '-' + pad(Number(m[2])) + '-' + pad(Number(m[1]));\n  }\n  if (/^\\d+(\\.\\d+)?$/.test(t)) {\n    var ms = EXCEL_DAY_0 + Math.floor(Number(t)) * DAY_MS;\n    return new Date(ms).toISOString().slice(0, 10);\n  }\n  return null;\n}\n\n// A time of day as ms on 1970-01-01: Excel fraction, ISO text or HH:MM.\nfunction timeMs(value) {\n  var t = text(value);\n  var m = t.match(/T(\\d{2}):(\\d{2})/) ||\n    t.match(/^(\\d{1,2}):(\\d{2})(?::\\d{2})?\\s*(AM|PM)?$/i);\n  if (m) {\n    var hour = Number(m[1]) % 24;\n    if (m[3] && m[3].toUpperCase() === 'PM' && hour < 12) {\n      hour += 12;\n    }\n    if (m[3] && m[3].toUpperCase() === 'AM' && hour === 12) {\n      hour = 0;\n    }\n    return (hour * 60 + Number(m[2])) * 60000;\n  }\n  if (/^\\d+(\\.\\d+)?$/.test(t)) {\n    var part = Number(t) % 1;\n    return Math.round(part * 1440) * 60000;\n  }\n  return null;\n}\n\nfunction reject(detail) {\n  msg.statusCode = 400;\n  msg.payload = {\n    status: 'rejected',\n    detail: detail\n  };\n  msg.logLevel = 'warn';\n  msg.logText = 'rejected: ' + detail;\n  return [null, msg];\n}\n\nvar input = msg.payload;\nif (input && !Array.isArray(input) && Array.isArray(input.value)) {\n  input = input.value;\n}\nif (!Array.isArray(input) || !input.length) {\n  return reject('payload must be a list of Template rows');\n}\nif (input.length > MAX_ROWS) {\n  return reject('more than ' + MAX_ROWS + ' rows in one request');\n}\n\n// One lookup of normalised names per row (keys of Power Automate or Excel).\nfunction reader(row) {\n  var byKey = {};\n  Object.keys(row).forEach(function (name) {\n    byKey[key(name)] = row[name];\n  });\n  return function (name) {\n    return byKey[key(name)];\n  };\n}\n\n// A column that is not there would read as 0 minutes: refuse the request.\nvar known = reader(input[0] || {});\nvar missing = Object.keys(FIELDS)\n  .map(function (field) {\n    return FIELDS[field];\n  })\n  .concat(LOSS_COLUMNS)\n  .filter(function (column) {\n    return known(column) === undefined;\n  });\nif (missing.length) {\n  return reject('columns missing: ' + missing.join(' | '));\n}\n\nvar groups = {};\nvar order = [];\nvar skipped = {\n  empty: 0,\n  noDate: 0,\n  beforeFirstDay: 0\n};\ninput.forEach(function (raw) {\n  var get = reader(raw || {});\n  var line = text(get(FIELDS.line));\n  if (!line) {\n    skipped.empty++;\n    return;\n  }\n  var iso = isoDay(get(FIELDS.date));\n  if (!iso) {\n    skipped.noDate++;\n    return;\n  }\n  if (iso < FIRST_DAY) {\n    skipped.beforeFirstDay++;\n    return;\n  }\n  var shiftText = text(get(FIELDS.shift));\n  var losses = {};\n  LOSS_COLUMNS.forEach(function (column) {\n    losses[column] = num(get(column));\n  });\n  var row = {\n    line: line,\n    iso: iso,\n    order: text(get(FIELDS.order)),\n    shift: SHIFTS[key(shiftText)] || shiftText || null,\n    code: text(get(FIELDS.code)),\n    product: text(get(FIELDS.product)),\n    speed: num(get(FIELDS.speed)),\n    start: timeMs(get(FIELDS.start)),\n    total: num(get(FIELDS.total)),\n    good: num(get(FIELDS.good)),\n    net: num(get(FIELDS.net)),\n    runTime: num(get(FIELDS.runTime)),\n    losses: losses\n  };\n  var id = line + '|' + iso;\n  if (!groups[id]) {\n    groups[id] = [];\n    order.push(id);\n  }\n  groups[id].push(row);\n});\n\nvar out = order.map(function (id) {\n  var rows = groups[id];\n  return {\n    site: SITE,\n    line: rows[0].line,\n    iso: rows[0].iso,\n    rows: rows,\n    _msgid: msg._msgid\n  };\n});\n\nvar log = SITE + ': ' + input.length + ' rows, ' + out.length;\nlog += ' line-days; skipped empty ' + skipped.empty + ', no date ';\nlog += skipped.noDate + ', before ' + FIRST_DAY + ' ';\nlog += skipped.beforeFirstDay;\nnode.status({\n  fill: 'green',\n  shape: 'dot',\n  text: out.length + ' line-days'\n});\nmsg.statusCode = 200;\nmsg.payload = {\n  status: 'accepted',\n  lineDays: out.length\n};\nmsg.logLevel = 'info';\nmsg.logText = log;\nreturn [out, msg];\n",
+    "outputs": 2,
+    "language": "javascript",
+    "noerr": 0,
+    "x": 800,
+    "y": 300,
+    "wires": [
+      [
+        "01b7f.3b8009"
+      ],
+      [
+        "03a6e.3d1922"
+      ]
+    ]
+  },
+  {
+    "z": "e2c8f.21ee79",
+    "id": "0784c.404b54",
+    "type": "link out",
+    "name": "to ROW",
+    "mode": "link",
+    "links": [
+      "0595d.3eb23b"
+    ],
+    "x": 1160,
+    "y": 340,
+    "wires": []
+  },
+  {
+    "z": "e2c8f.21ee79",
+    "id": "01b7f.3b8009",
+    "type": "delay",
+    "name": "One line-day per 3 s",
+    "pauseType": "rate",
+    "timeout": "1",
+    "timeoutUnits": "seconds",
+    "rate": "1",
+    "nbRateUnits": "3",
+    "rateUnits": "second",
+    "randomFirst": "1",
+    "randomLast": "1",
+    "randomUnits": "seconds",
+    "drop": false,
+    "powerMode": false,
+    "x": 1020,
+    "y": 280,
+    "wires": [
+      [
+        "0784c.404b54"
+      ]
+    ]
+  },
+  {
+    "z": "e2c8f.21ee79",
+    "id": "0973b.41e46d",
+    "type": "comment",
+    "name": "[3] REFERENCE",
+    "info": "STAGE 3 - one message per reference file type: the folder is listed, the newest .csv is read and parsed, then the lookup node of the type stores it in flow context. The tab is ready when all four came in without a failure.",
+    "x": 120,
+    "y": 480,
+    "wires": []
+  },
+  {
+    "z": "e2c8f.21ee79",
+    "id": "f80d4.33828c",
+    "type": "link in",
+    "name": "REFRESH",
+    "links": [
+      "f9fc3.351ba5"
+    ],
+    "x": 60,
+    "y": 560,
+    "wires": [
+      [
+        "0b62a.437d86"
+      ]
+    ]
+  },
+  {
+    "z": "e2c8f.21ee79",
+    "id": "0b62a.437d86",
+    "type": "function",
+    "name": "3.1 Start refresh",
+    "func": "// Starts one reference refresh: one message per reference file type.\n// In: the refresh trigger. Out: msg.payload = the list of types, msg.runId.\nvar TYPES = [\n  'machines',\n  'glidepaths',\n  'formats',\n  'scope'\n];\n\nvar runId = Date.now();\nflow.set('tuzla_run', {\n  id: runId,\n  total: TYPES.length,\n  done: {},\n  failed: []\n});\nmsg.runId = runId;\nmsg.payload = TYPES;\nreturn msg;\n",
+    "outputs": 1,
+    "language": "javascript",
+    "noerr": 0,
+    "x": 200,
+    "y": 560,
+    "wires": [
+      [
+        "0d519.45169f"
+      ]
+    ]
+  },
+  {
+    "z": "e2c8f.21ee79",
+    "id": "0d519.45169f",
+    "type": "split",
+    "name": "Split per item",
+    "splt": "\\n",
+    "spltType": "str",
+    "arraySplt": 1,
+    "arraySpltType": "len",
+    "stream": false,
+    "addname": "index",
+    "x": 400,
+    "y": 560,
+    "wires": [
+      [
+        "0f408.46afb8"
+      ]
+    ]
+  },
+  {
+    "z": "e2c8f.21ee79",
+    "id": "0f408.46afb8",
+    "type": "function",
+    "name": "3.2 Set reference folder",
+    "func": "// Sets the folder of one reference file type for the list objects node.\n// In: msg.payload = one type (after the split). Out: msg.type, msg.site,\n// msg.what and msg.path = the folder, ending with a slash.\nvar SITE = 'Tuzla';\nvar FOLDERS = {\n  machines: 'machine_names/site=Tuzla/',\n  glidepaths: 'glidepaths/site=Tuzla/',\n  formats: 'format_list/site=Tuzla/',\n  scope: 'report_scope/site=All/'\n};\nvar cfg = flow.get('cfg');\n\nmsg.type = msg.payload;\nmsg.site = SITE;\nmsg.what = msg.type;\nmsg.path = cfg.referenceFolder + '/' + FOLDERS[msg.type];\nreturn msg;\n",
+    "outputs": 1,
+    "language": "javascript",
+    "noerr": 0,
+    "x": 620,
+    "y": 560,
+    "wires": [
+      [
+        "112f7.4848d1"
+      ]
+    ]
+  },
+  {
+    "z": "e2c8f.21ee79",
+    "id": "112f7.4848d1",
+    "type": "list objects",
+    "name": "List objects",
+    "subtenant": "",
+    "path": "",
+    "x": 840,
+    "y": 560,
+    "wires": [
+      [
+        "131e6.49e1ea"
+      ]
+    ]
+  },
+  {
+    "z": "e2c8f.21ee79",
+    "id": "18eb3.4ead35",
+    "type": "link out",
+    "name": "to REF DONE",
+    "mode": "link",
+    "links": [
+      "16fc4.4d141c"
+    ],
+    "x": 1180,
+    "y": 580,
+    "wires": []
+  },
+  {
+    "z": "e2c8f.21ee79",
+    "id": "131e6.49e1ea",
+    "type": "function",
+    "name": "3.3 Pick the file",
+    "func": "// Picks the newest .csv of the folder list (list objects).\n// Out 1: msg.path for the read node, without data/ten=<tenant>/ or a leading\n// slash. Out 2: a failed item when the folder has no .csv.\nvar TENANT_PREFIX = /^\\/?(data\\/ten=[^\\/]+\\/)?/;\nvar items = Array.isArray(msg.payload) ? msg.payload : [];\nvar files = items.filter(function (item) {\n  return /\\.csv$/i.test(item.key);\n});\n\nif (!files.length) {\n  node.status({\n    fill: 'red',\n    shape: 'ring',\n    text: 'no csv file for ' + msg.site\n  });\n  msg.payload = {\n    name: msg.site,\n    failed: msg.what + ' ' + msg.site + ': no csv file in ' + msg.path,\n    skipped: null,\n    rows: []\n  };\n  return [null, msg];\n}\n\nfiles.sort(function (a, b) {\n  return String(b.lastModified).localeCompare(String(a.lastModified));\n});\nmsg.path = String(files[0].key).replace(TENANT_PREFIX, '');\nnode.status({\n  fill: 'green',\n  shape: 'dot',\n  text: msg.path.slice(-40)\n});\nreturn [msg, null];\n",
+    "outputs": 2,
+    "language": "javascript",
+    "noerr": 0,
+    "x": 1040,
+    "y": 560,
+    "wires": [
+      [
+        "150d5.4b7b03"
+      ],
+      [
+        "18eb3.4ead35"
+      ]
+    ]
+  },
+  {
+    "z": "e2c8f.21ee79",
+    "id": "150d5.4b7b03",
+    "type": "read object",
+    "name": "Read reference file",
+    "path": "",
+    "mode": "object",
+    "x": 1260,
+    "y": 540,
+    "wires": [
+      [
+        "1ada2.50464e"
+      ]
+    ]
+  },
+  {
+    "z": "e2c8f.21ee79",
+    "id": "1ada2.50464e",
+    "type": "csv",
+    "name": "Parse CSV",
+    "sep": ",",
+    "hdrin": true,
+    "hdrout": "",
+    "multi": "mult",
+    "ret": "\\n",
+    "temp": "parser csv",
+    "x": 1440,
+    "y": 560,
+    "wires": [
+      [
+        "1cc91.51df67"
+      ]
+    ]
+  },
+  {
+    "z": "e2c8f.21ee79",
+    "id": "20a6f.551199",
+    "type": "link out",
+    "name": "to LK MACHINES",
+    "mode": "link",
+    "links": [
+      "1eb80.537880"
+    ],
+    "x": 1760,
+    "y": 500,
+    "wires": []
+  },
+  {
+    "z": "e2c8f.21ee79",
+    "id": "2484d.5843cb",
+    "type": "link out",
+    "name": "to LK TARGETS",
+    "mode": "link",
+    "links": [
+      "2295e.56aab2"
+    ],
+    "x": 1760,
+    "y": 540,
+    "wires": []
+  },
+  {
+    "z": "e2c8f.21ee79",
+    "id": "2862b.5b75fd",
+    "type": "link out",
+    "name": "to LK FORMATS",
+    "mode": "link",
+    "links": [
+      "2673c.59dce4"
+    ],
+    "x": 1760,
+    "y": 580,
+    "wires": []
+  },
+  {
+    "z": "e2c8f.21ee79",
+    "id": "2c409.5ea82f",
+    "type": "link out",
+    "name": "to LK SCOPE",
+    "mode": "link",
+    "links": [
+      "2a51a.5d0f16"
+    ],
+    "x": 1760,
+    "y": 620,
+    "wires": []
+  },
+  {
+    "z": "e2c8f.21ee79",
+    "id": "1cc91.51df67",
+    "type": "function",
+    "name": "3.4 Route by type",
+    "func": "// Sends the parsed file to the lookup node of its type.\n// In: msg.type, msg.payload = the parsed rows. Out 1: machines, 2: glidepaths,\n// 3: format list, 4: report scope.\nvar ORDER = [\n  'machines',\n  'glidepaths',\n  'formats',\n  'scope'\n];\n\nvar out = [\n  null,\n  null,\n  null,\n  null\n];\nvar index = ORDER.indexOf(msg.type);\nif (index !== -1) {\n  out[index] = msg;\n}\nreturn out;\n",
+    "outputs": 4,
+    "language": "javascript",
+    "noerr": 0,
+    "x": 1620,
+    "y": 560,
+    "wires": [
+      [
+        "20a6f.551199"
+      ],
+      [
+        "2484d.5843cb"
+      ],
+      [
+        "2862b.5b75fd"
+      ],
+      [
+        "2c409.5ea82f"
+      ]
+    ]
+  },
+  {
+    "z": "e2c8f.21ee79",
+    "id": "2e2f8.604148",
+    "type": "comment",
+    "name": "[4] LOOKUP: Machine Names",
+    "info": "STAGE 4 - stores the Machine Names lookup.",
+    "x": 160,
+    "y": 700,
+    "wires": []
+  },
+  {
+    "z": "e2c8f.21ee79",
+    "id": "1eb80.537880",
+    "type": "link in",
+    "name": "LK MACHINES",
+    "links": [
+      "20a6f.551199"
+    ],
+    "x": 60,
+    "y": 780,
+    "wires": [
+      [
+        "301e7.61da61"
+      ]
+    ]
+  },
+  {
+    "z": "e2c8f.21ee79",
+    "id": "320d6.63737a",
+    "type": "link out",
+    "name": "to REF DONE",
+    "mode": "link",
+    "links": [
+      "16fc4.4d141c"
+    ],
+    "x": 420,
+    "y": 760,
+    "wires": []
+  },
+  {
+    "z": "e2c8f.21ee79",
+    "id": "33fc5.650c93",
+    "type": "link out",
+    "name": "to REF DONE",
+    "mode": "link",
+    "links": [
+      "16fc4.4d141c"
+    ],
+    "x": 420,
+    "y": 800,
+    "wires": []
+  },
+  {
+    "z": "e2c8f.21ee79",
+    "id": "301e7.61da61",
+    "type": "function",
+    "name": "4.1 Build Machine Names lookup",
+    "func": "// Machine lookup of one site from its Machine Names file. In: msg.payload =\n// parsed rows; stores flow context machines_<Site>: MachineName -> Dept,\n// Area, Product Type, for every machine of the file (the EU scope is the\n// column In EU Report, from the report scope file). Out 2: a failed item.\nvar site = msg.site;\nvar rows = Array.isArray(msg.payload) ? msg.payload : [];\nif (!rows.length || rows[0].MachineName === undefined) {\n  msg.payload = {\n    failed: 'machine names ' + site + ': no MachineName column or rows'\n  };\n  return [null, msg];\n}\n\nfunction text(value) {\n  return value === undefined || value === null ? '' : String(value).trim();\n}\n\nvar lookup = {};\nvar kept = 0;\nrows.forEach(function (row) {\n  var name = text(row.MachineName);\n  if (!name) {\n    return;\n  }\n  lookup[name] = {\n    'Dept': text(row.Dept),\n    'Area': text(row.Area),\n    'Product Type': text(row['Product Type'])\n  };\n  kept++;\n});\nflow.set('machines_' + site, lookup);\nnode.status({\n  fill: 'green',\n  shape: 'dot',\n  text: site + ': ' + kept + ' machines'\n});\nmsg.payload = site;\nreturn [msg, null];\n",
+    "outputs": 2,
+    "language": "javascript",
+    "noerr": 0,
+    "x": 240,
+    "y": 780,
+    "wires": [
+      [
+        "320d6.63737a"
+      ],
+      [
+        "33fc5.650c93"
+      ]
+    ]
+  },
+  {
+    "z": "e2c8f.21ee79",
+    "id": "35eb4.66a5ac",
+    "type": "comment",
+    "name": "[5] LOOKUP: Glidepaths",
+    "info": "STAGE 5 - stores the Glidepaths lookup.",
+    "x": 160,
+    "y": 920,
+    "wires": []
+  },
+  {
+    "z": "e2c8f.21ee79",
+    "id": "2295e.56aab2",
+    "type": "link in",
+    "name": "LK TARGETS",
+    "links": [
+      "2484d.5843cb"
+    ],
+    "x": 60,
+    "y": 1000,
+    "wires": [
+      [
+        "37da3.683ec5"
+      ]
+    ]
+  },
+  {
+    "z": "e2c8f.21ee79",
+    "id": "39c92.69d7de",
+    "type": "link out",
+    "name": "to REF DONE",
+    "mode": "link",
+    "links": [
+      "16fc4.4d141c"
+    ],
+    "x": 420,
+    "y": 980,
+    "wires": []
+  },
+  {
+    "z": "e2c8f.21ee79",
+    "id": "3bb81.6b70f7",
+    "type": "link out",
+    "name": "to REF DONE",
+    "mode": "link",
+    "links": [
+      "16fc4.4d141c"
+    ],
+    "x": 420,
+    "y": 1020,
+    "wires": []
+  },
+  {
+    "z": "e2c8f.21ee79",
+    "id": "37da3.683ec5",
+    "type": "function",
+    "name": "5.1 Build Glidepaths lookup",
+    "func": "// Builds the target lookup of one site from its Glidepaths file.\n// In: msg.payload = parsed rows (Site Name, Line, OEE Bucket, month columns).\n// Stores flow context targets_<site>: machine-site -> month 01/MM/YYYY ->\n// {oee, pdt, updt, b: {bucket: value}}. Out 2: a failed item for an empty file.\nvar BUCKETS = {\n  '% OEE': 'oee',\n  'Planned Downtime (Total)': 'pdt',\n  'Unplanned Downtime (Total)': 'updt'\n};\n// Bucket names of a file that differ from the loss subgroup they target\n// (Hull 2026: \"In process Quality\"), as eu_oee_fact_build.py BUCKET_FIX.\nvar BUCKET_FIX = {\n  'In process Quality': 'In Process Quality'\n};\n// The file starts with a byte order mark: it sits in the first column name.\nfunction clean(row) {\n  var out = {};\n  Object.keys(row).forEach(function (column) {\n    out[column.replace(/\\uFEFF/g, '')] = row[column];\n  });\n  return out;\n}\n\nvar rows = Array.isArray(msg.payload) ? msg.payload.map(clean) : [];\nif (!rows.length || rows[0].Line === undefined) {\n  msg.payload = {\n    failed: 'glidepaths ' + msg.site + ': no Line column or rows'\n  };\n  return [null, msg];\n}\n\nvar lookup = {};\nvar cells = 0;\nrows.forEach(function (row) {\n  if (!row.Line || !row['Site Name'] || !row['OEE Bucket']) {\n    return;\n  }\n  var bucket = BUCKET_FIX[row['OEE Bucket']] || row['OEE Bucket'];\n  var field = BUCKETS[bucket];\n  var key = row.Line + '-' + row['Site Name'];\n  Object.keys(row).forEach(function (column) {\n    var value = String(row[column]).trim();\n    if (!/^\\d{2}\\/\\d{2}\\/\\d{4}$/.test(column) || value === '') {\n      return;\n    }\n    var number = Number(value);\n    if (isNaN(number)) {\n      return;\n    }\n    lookup[key] = lookup[key] || {};\n    lookup[key][column] = lookup[key][column] || {};\n    lookup[key][column].b = lookup[key][column].b || {};\n    lookup[key][column].b[bucket] = number;\n    if (field) {\n      lookup[key][column][field] = number;\n    }\n    cells++;\n  });\n});\nflow.set('targets_' + msg.site, lookup);\nnode.status({\n  fill: 'green',\n  shape: 'dot',\n  text: msg.site + ': ' + cells + ' target values'\n});\nmsg.payload = msg.site;\nreturn [msg, null];\n",
+    "outputs": 2,
+    "language": "javascript",
+    "noerr": 0,
+    "x": 240,
+    "y": 1000,
+    "wires": [
+      [
+        "39c92.69d7de"
+      ],
+      [
+        "3bb81.6b70f7"
+      ]
+    ]
+  },
+  {
+    "z": "e2c8f.21ee79",
+    "id": "3da70.6d0a10",
+    "type": "comment",
+    "name": "[6] LOOKUP: Format List",
+    "info": "STAGE 6 - stores the Format List lookup.",
+    "x": 160,
+    "y": 1140,
+    "wires": []
+  },
+  {
+    "z": "e2c8f.21ee79",
+    "id": "2673c.59dce4",
+    "type": "link in",
+    "name": "LK FORMATS",
+    "links": [
+      "2862b.5b75fd"
+    ],
+    "x": 60,
+    "y": 1220,
+    "wires": [
+      [
+        "3f95f.6ea329"
+      ]
+    ]
+  },
+  {
+    "z": "e2c8f.21ee79",
+    "id": "4184e.703c42",
+    "type": "link out",
+    "name": "to REF DONE",
+    "mode": "link",
+    "links": [
+      "16fc4.4d141c"
+    ],
+    "x": 420,
+    "y": 1220,
+    "wires": []
+  },
+  {
+    "z": "e2c8f.21ee79",
+    "id": "3f95f.6ea329",
+    "type": "function",
+    "name": "6.1 Build Format List lookup",
+    "func": "// Format lookup of one site from its Format List file. In: msg.payload =\n// parsed rows; stores flow context formats_<Site>: Product Key (MachineName-\n// Site + space + Product Name) -> Brand, Unit Size, Unit Count/Format,\n// Extra Info. Out: msg.payload = the site, for the next setup lane.\nvar COLUMNS = [\n  'Brand',\n  'Unit Size',\n  'Unit Count/Format',\n  'Extra Info'\n];\nvar site = msg.site;\nvar rows = Array.isArray(msg.payload) ? msg.payload : [];\n\n// As in the report: trailing spaces go, an empty cell is empty (null).\nfunction cell(value) {\n  if (value === undefined || value === null) {\n    return null;\n  }\n  var text = String(value).replace(/\\s+$/, '');\n  return text === '' ? null : text;\n}\n\nvar lookup = {};\nvar kept = 0;\nrows.forEach(function (row) {\n  var machine = cell(row.MachineName);\n  var product = cell(row['Product Name']);\n  if (!machine || !product) {\n    return;\n  }\n  var item = {};\n  COLUMNS.forEach(function (column) {\n    item[column] = cell(row[column]);\n  });\n  lookup[machine + '-' + site + ' ' + product] = item;\n  kept++;\n});\nflow.set('formats_' + site, lookup);\nnode.status({\n  fill: 'green',\n  shape: 'dot',\n  text: site + ': ' + kept + ' formats'\n});\nmsg.payload = site;\nreturn msg;\n",
+    "outputs": 1,
+    "language": "javascript",
+    "noerr": 0,
+    "x": 240,
+    "y": 1220,
+    "wires": [
+      [
+        "4184e.703c42"
+      ]
+    ]
+  },
+  {
+    "z": "e2c8f.21ee79",
+    "id": "4373d.71d55b",
+    "type": "comment",
+    "name": "[7] LOOKUP: report scope",
+    "info": "STAGE 7 - stores the report scope lookup.",
+    "x": 160,
+    "y": 1360,
+    "wires": []
+  },
+  {
+    "z": "e2c8f.21ee79",
+    "id": "2a51a.5d0f16",
+    "type": "link in",
+    "name": "LK SCOPE",
+    "links": [
+      "2c409.5ea82f"
+    ],
+    "x": 60,
+    "y": 1440,
+    "wires": [
+      [
+        "4562c.736e74"
+      ]
+    ]
+  },
+  {
+    "z": "e2c8f.21ee79",
+    "id": "4751b.75078d",
+    "type": "link out",
+    "name": "to REF DONE",
+    "mode": "link",
+    "links": [
+      "16fc4.4d141c"
+    ],
+    "x": 420,
+    "y": 1420,
+    "wires": []
+  },
+  {
+    "z": "e2c8f.21ee79",
+    "id": "4940a.76a0a6",
+    "type": "link out",
+    "name": "to REF DONE",
+    "mode": "link",
+    "links": [
+      "16fc4.4d141c"
+    ],
+    "x": 420,
+    "y": 1460,
+    "wires": []
+  },
+  {
+    "z": "e2c8f.21ee79",
+    "id": "4562c.736e74",
+    "type": "function",
+    "name": "7.1 Build report scope lookup",
+    "func": "// Builds the EU report scope of one site from the report scope file.\n// In: msg.payload = parsed rows (Site, Tables, Rule, Column, Value). Stores\n// flow context scope_<Site>: table -> {keep: {column: [values]}, drop: ...}.\n// Out 2: a failed item when the file has no rows or columns.\nvar RULES = [\n  'keep',\n  'drop'\n];\n\nvar rows = Array.isArray(msg.payload) ? msg.payload : [];\nvar site = msg.site;\n\nfunction text(value) {\n  return value === undefined || value === null ? '' : String(value).trim();\n}\n\n// A byte order mark can sit in the first column name.\nfunction siteOf(row) {\n  return text(row.Site !== undefined ? row.Site : row['\\uFEFFSite']);\n}\n\nvar ok = rows.some(function (row) {\n  return row.Tables !== undefined && row.Rule !== undefined;\n});\nif (!ok) {\n  msg.payload = {\n    failed: 'report scope: no Tables / Rule columns or rows'\n  };\n  return [null, msg];\n}\n\nvar scope = {};\nvar ruleCount = 0;\nrows.forEach(function (row) {\n  var rule = text(row.Rule).toLowerCase();\n  var column = text(row.Column);\n  var value = text(row.Value);\n  if (siteOf(row) !== site || RULES.indexOf(rule) === -1 || !column) {\n    return;\n  }\n  text(row.Tables).split(';').forEach(function (name) {\n    var table = text(name);\n    if (!table) {\n      return;\n    }\n    scope[table] = scope[table] || {\n      keep: {},\n      drop: {}\n    };\n    var list = scope[table][rule];\n    list[column] = list[column] || [];\n    list[column].push(value);\n    ruleCount++;\n  });\n});\nflow.set('scope_' + site, scope);\nnode.status({\n  fill: 'green',\n  shape: 'dot',\n  text: site + ': ' + ruleCount + ' scope rules'\n});\nmsg.payload = site;\nreturn [msg, null];\n",
+    "outputs": 2,
+    "language": "javascript",
+    "noerr": 0,
+    "x": 240,
+    "y": 1440,
+    "wires": [
+      [
+        "4751b.75078d"
+      ],
+      [
+        "4940a.76a0a6"
+      ]
+    ]
+  },
+  {
+    "z": "e2c8f.21ee79",
+    "id": "4b2f9.7839bf",
+    "type": "comment",
+    "name": "[8] REFERENCE DONE",
+    "info": "STAGE 8 - counts the four types of the refresh; a failure is logged and the previous lookups stay in use.",
+    "x": 140,
+    "y": 1580,
+    "wires": []
+  },
+  {
+    "z": "e2c8f.21ee79",
+    "id": "16fc4.4d141c",
+    "type": "link in",
+    "name": "REF DONE",
+    "links": [
+      "18eb3.4ead35",
+      "320d6.63737a",
+      "33fc5.650c93",
+      "39c92.69d7de",
+      "3bb81.6b70f7",
+      "4184e.703c42",
+      "4751b.75078d",
+      "4940a.76a0a6"
+    ],
+    "x": 60,
+    "y": 1660,
+    "wires": [
+      [
+        "4d1e8.79d2d8"
+      ]
+    ]
+  },
+  {
+    "z": "e2c8f.21ee79",
+    "id": "50fc6.7d050a",
+    "type": "link out",
+    "name": "to LOG",
+    "mode": "link",
+    "links": [
+      "4f0d7.7b6bf1"
+    ],
+    "x": 340,
+    "y": 1660,
+    "wires": []
+  },
+  {
+    "z": "e2c8f.21ee79",
+    "id": "4d1e8.79d2d8",
+    "type": "function",
+    "name": "8.1 Count lookups",
+    "func": "// Counts the lookups of one refresh. In: msg.type, msg.runId and msg.payload\n// (the site name, or {failed}). When all types are in and none failed, the\n// reference is ready for the requests. Out: a log line when the run ends.\nvar run = flow.get('tuzla_run');\nif (!run || run.id !== msg.runId) {\n  return null;\n}\n\nvar failed = msg.payload && msg.payload.failed;\nif (failed) {\n  run.failed.push(String(failed));\n}\nrun.done[msg.type] = true;\nflow.set('tuzla_run', run);\nif (Object.keys(run.done).length < run.total) {\n  return null;\n}\n\nvar text = 'reference loaded';\nvar level = 'info';\nif (run.failed.length) {\n  text = 'reference FAILED: ' + run.failed.join('; ');\n  level = 'failed';\n} else {\n  flow.set('tuzla_ready', {\n    at: Date.now()\n  });\n}\nnode.status({\n  fill: level === 'info' ? 'green' : 'red',\n  shape: 'dot',\n  text: text.slice(0, 40)\n});\nvar day = new Date().toISOString().slice(0, 10);\nreturn {\n  payload: day + ' [reference] ' + text,\n  level: level,\n  source: 'tuzla-live'\n};\n",
+    "outputs": 1,
+    "language": "javascript",
+    "noerr": 0,
+    "x": 200,
+    "y": 1660,
+    "wires": [
+      [
+        "50fc6.7d050a"
+      ]
+    ]
+  },
+  {
+    "z": "e2c8f.21ee79",
+    "id": "52eb5.7e9e23",
+    "type": "comment",
+    "name": "[9] ROW",
+    "info": "STAGE 9 - one line and day. 9.1 builds the plan rows and the time row, 9.2 the loss rows (loss map at the top of the node), 9.3 sends them to the three table lanes and to EU_OEE_Fact (no table file in dry-run mode).",
+    "x": 100,
+    "y": 1800,
+    "wires": []
+  },
+  {
+    "z": "e2c8f.21ee79",
+    "id": "0595d.3eb23b",
+    "type": "link in",
+    "name": "ROW",
+    "links": [
+      "0784c.404b54"
+    ],
+    "x": 60,
+    "y": 1880,
+    "wires": [
+      [
+        "54da4.80373c"
+      ]
+    ]
+  },
+  {
+    "z": "e2c8f.21ee79",
+    "id": "58b82.83696e",
+    "type": "link out",
+    "name": "to ANSWER",
+    "mode": "link",
+    "links": [
+      "fdda1.384dd7"
+    ],
+    "x": 380,
+    "y": 1900,
+    "wires": []
+  },
+  {
+    "z": "e2c8f.21ee79",
+    "id": "54da4.80373c",
+    "type": "function",
+    "name": "9.1 Build plan and time",
+    "func": "// Builds the Plan_OPT_EU rows (one per Template row: line, day, shift,\n// order) and the Time_Utilisation_EU row of one line and day.\n// In: msg.rows of t1 and the lookups in flow context (machines, scope,\n// targets of Tuzla). Out 1: msg.tables. Out 2: 400 for an unknown line.\nvar SITE = 'Tuzla';\nvar DATA_SOURCE = 'Excel';\nvar ALL_TIME = 1440;\nvar FORMAT_COLUMNS = [\n  'Brand',\n  'Unit Size',\n  'Unit Count/Format',\n  'Extra Info'\n];\n\nfunction key(value) {\n  return String(value || '')\n    .normalize('NFD')\n    .replace(/[̀-ͯ]/g, '')\n    .replace(/[\\s-]/g, '')\n    .toUpperCase();\n}\n\nvar machines = flow.get('machines_' + SITE) || {};\nvar scope = flow.get('scope_' + SITE) || {};\nvar machine = null;\nObject.keys(machines).forEach(function (name) {\n  if (key(name) === key(msg.line)) {\n    machine = name;\n  }\n});\nif (machine === null) {\n  msg.statusCode = 400;\n  msg.payload = {\n    status: 'rejected',\n    detail: 'line not in Machine Names: ' + msg.line\n  };\n  msg.logLevel = 'warn';\n  msg.logText = 'rejected: line not in Machine Names: ' + msg.line;\n  return [null, msg];\n}\n\n// The EU report scope rules (keep / drop) of one table.\nfunction inEuReport(table) {\n  var rules = scope[table] || {\n    keep: {},\n    drop: {}\n  };\n  var candidate = {\n    MachineName: machine\n  };\n  var kept = Object.keys(rules.keep).every(function (column) {\n    return rules.keep[column].indexOf(candidate[column] || '') !== -1;\n  });\n  var dropped = Object.keys(rules.drop).some(function (column) {\n    return rules.drop[column].indexOf(candidate[column] || '') !== -1;\n  });\n  return kept && !dropped;\n}\n\nvar info = machines[machine];\nvar unique = machine + '-' + SITE;\nvar iso = msg.iso;\nvar monthKey = '01/' + iso.slice(5, 7) + '/' + iso.slice(0, 4);\nvar dayNumber = Date.parse(iso + 'T00:00:00Z') / 86400000;\nvar loadedAt = msg.loadedAt || Date.now();\nvar formats = flow.get('formats_' + SITE) || {};\n// Glidepaths are in percent (61.3): OEE Target with one decimal.\nvar targets = ((flow.get('targets_' + SITE) || {})[unique] || {})[\n  monthKey\n] || {};\nvar oeeTarget = targets.oee === undefined ? null :\n  Math.round(targets.oee * 10) / 10;\nvar pdt = targets.pdt === undefined ? null : targets.pdt;\nvar updt = targets.updt === undefined ? null : targets.updt;\n\nvar plan = [];\nvar oeeTime = 0;\nvar netTime = 0;\nvar capacityDay = 0;\nmsg.rows.forEach(function (r) {\n  // Theoretical units of the net operation time, as column U of Template.\n  var capacity = r.speed * r.net / 60;\n  var part = r.product || r.code;\n  // Fire (dk) is the rejects as minutes at the theoretical speed.\n  var defect = Math.round(r.losses['Fire (dk)'] * r.speed / 60);\n  var runTime = r.speed ? r.good / r.speed * 60 : 0;\n  oeeTime += runTime;\n  netTime += r.net;\n  capacityDay += capacity;\n  if (!r.net && !r.good) {\n    return;\n  }\n  var row = {\n    Date: dayNumber,\n    AreaName: info.Area,\n    MachineName: machine,\n    ShiftName: r.shift,\n    PartName: part || null,\n    'Good Parts': Math.round(r.good),\n    Capacity: capacity,\n    'Total Time': Math.trunc(r.net),\n    'Planned OpT': Math.trunc(r.net),\n    'OEE Time': r.speed ? Math.trunc(runTime) : null,\n    'Downtime Units': capacity - r.good,\n    SiteName: SITE,\n    'Unique Machine Name': unique,\n    'Product Key': unique + ' ' + part,\n    'UPDT Target': updt,\n    'PDT Target': pdt,\n    'OEE Target': oeeTarget,\n    Dept: info.Dept,\n    Area: info.Area,\n    'Product Type': info['Product Type'],\n    'Defect Parts': defect,\n    OEE: capacity ? Math.round((r.good / capacity) * 1000) / 1000 : null,\n    'Shift Colour': null,\n    ShiftStartTime: r.start,\n    Target: capacity,\n    'Targets Key': machine + ' ' + monthKey,\n    'Data Source': DATA_SOURCE,\n    'In EU Report': inEuReport('Plan_OPT_EU'),\n    source_hours: null,\n    loaded_at: loadedAt\n  };\n  var format = formats[unique + ' ' + part] || {};\n  FORMAT_COLUMNS.forEach(function (name) {\n    row[name] = format[name] === undefined ? null : format[name];\n  });\n  plan.push(row);\n});\n\nvar time = {\n  Date: dayNumber,\n  MachineName: machine,\n  'OEE Time Total': oeeTime,\n  'Total Time Total': netTime,\n  'Planned OPT Total': netTime,\n  SiteName: SITE,\n  'Unique Machine Name': unique,\n  'All Time': ALL_TIME,\n  Dept: info.Dept,\n  Area: info.Area,\n  'Product Type': info['Product Type'],\n  'Data Source': DATA_SOURCE,\n  'In EU Report': inEuReport('Time_Utilisation_EU'),\n  loaded_at: loadedAt\n};\n\nmsg.machine = machine;\nmsg.unique = unique;\nmsg.info = info;\nmsg.capacityDay = capacityDay;\nmsg.inEuLosses = inEuReport('Daily_Losses_EU');\nmsg.tables = {\n  Plan_OPT_EU: plan,\n  Time_Utilisation_EU: netTime ? [time] : []\n};\nreturn [msg, null];\n",
+    "outputs": 2,
+    "language": "javascript",
+    "noerr": 0,
+    "x": 220,
+    "y": 1880,
+    "wires": [
+      [
+        "56c93.81d055"
+      ],
+      [
+        "58b82.83696e"
+      ]
+    ]
+  },
+  {
+    "z": "e2c8f.21ee79",
+    "id": "56c93.81d055",
+    "type": "function",
+    "name": "9.2 Build losses",
+    "func": "// Builds the Daily_Losses_EU rows of one line and day: one row per Template\n// row and loss column with minutes above 0. In: msg of t2 (rows, tables).\n// Out 1: msg.tables with Daily_Losses_EU, msg.notes. Out 2: a log line.\nvar SITE = 'Tuzla';\nvar DATA_SOURCE = 'Excel';\nvar PLANNED = 'Planned Loss';\nvar UNPLANNED = 'Unplanned Loss';\n// Turkish loss column -> group, EU subgroup, English name, machine.\n// PROPOSAL of 2026-11-19, to confirm with the site (docs/tuzla-live.md).\nvar LOSSES = {\n  'Formül Değişikliği': [PLANNED, 'Product Changeover', 'Formula Change'],\n  'Ebat Değişikliği': [PLANNED, 'Product Changeover', 'Size Change'],\n  'Yemek': [PLANNED, 'Breaks / Meals', 'Meal'],\n  'Çay': [PLANNED, 'Breaks / Meals', 'Tea Break'],\n  'Analiz ve Kontroller': [\n    PLANNED,\n    'In Process Quality',\n    'Analysis and Checks'\n  ],\n  'Planlı Bakım': [PLANNED, 'Planned Maintenance', 'Planned Maintenance'],\n  'Genel Temizlik & Hat Kontrol': [\n    PLANNED,\n    'Operator Asset Care',\n    'General Cleaning and Line Check'\n  ],\n  'Temizlik & Sanitasyon': [\n    PLANNED,\n    'Start up and Sanitisation',\n    'Cleaning and Sanitisation'\n  ],\n  'Ambalaj, Etiket vs. Besleme': [\n    PLANNED,\n    'Refilling Materials',\n    'Packaging Feeding'\n  ],\n  'Yarı Mamül Besleme': [PLANNED, 'Refilling Materials', 'Bulk Feeding'],\n  'Elektrik/Hava Kesintisi': [\n    UNPLANNED,\n    'Lack Of Resources',\n    'Power / Air Cut'\n  ],\n  'Personel Bekleme': [UNPLANNED, 'Lack Of Resources', 'Waiting for Staff'],\n  'Üretim Planı Bekleme': [\n    UNPLANNED,\n    'Lack Of Resources',\n    'Waiting for Plan'\n  ],\n  'Acil Durum Tahliye': [UNPLANNED, 'Others', 'Emergency Evacuation'],\n  'Yarı Mamül Bekleme': [UNPLANNED, 'Lack Of Resources', 'Waiting for Bulk'],\n  'Ambalaj, Etiket vs. Bekleme': [\n    UNPLANNED,\n    'Lack Of Resources',\n    'Waiting for Packaging'\n  ],\n  'Bitmiş Ürün Kalite Problemi': [\n    UNPLANNED,\n    'Quality Issues',\n    'Finished Product Quality'\n  ],\n  'Yarı Mamül Kalite Problemi': [\n    UNPLANNED,\n    'Quality Issues',\n    'Bulk Quality'\n  ],\n  'Ambalaj, Etiket vs. Kalite Problemi': [\n    UNPLANNED,\n    'Quality Issues',\n    'Packaging Quality'\n  ],\n  'Makine Ayarı': [UNPLANNED, 'Adjustments', 'Machine Set-up'],\n  'Şişe Dizme Makine Arızası': [\n    UNPLANNED,\n    'Breakdown',\n    'Bottle Unscrambler',\n    'Bottle Unscrambler'\n  ],\n  'Dolum Makinesi Arızası': [\n    UNPLANNED,\n    'Breakdown',\n    'Filler',\n    'Filler'\n  ],\n  'Tarih Kodlama Makinesi Arızası': [\n    UNPLANNED,\n    'Breakdown',\n    'Date Coder',\n    'Date Coder'\n  ],\n  'Etiket Makinesi Arızası': [\n    UNPLANNED,\n    'Breakdown',\n    'Labeller',\n    'Labeller'\n  ],\n  'Kolileme Makinesi Arızası': [\n    UNPLANNED,\n    'Breakdown',\n    'Case Packer',\n    'Case Packer'\n  ],\n  'Koli Barkod Basma Makinesi Arızası': [\n    UNPLANNED,\n    'Breakdown',\n    'Case Barcode Printer',\n    'Case Barcode Printer'\n  ],\n  'Diğer Arızalar': [UNPLANNED, 'Breakdown', 'Other Breakdown'],\n  'Kısa Duruşlar': [UNPLANNED, 'Minor Stops', 'Short Stops'],\n  'Hat Hızı Düşürme/Eksik Personel': [\n    UNPLANNED,\n    'Reduced Speed',\n    'Line Slowed / Short Staff'\n  ],\n  'Diğer Duruşlar': [UNPLANNED, 'Others', 'Other Stops'],\n  'Fire (dk)': [UNPLANNED, 'Quality Issues', 'Rejects']\n};\n// Diğer (remainder) holds Düşük Hızda Çalışma (speed loss): split it so\n// that the minutes of a row add up to the net operation time once.\nvar SPEED = 'Düşük Hızda Çalışma';\nvar REST = 'Diğer';\nvar SPEED_LOSS = [UNPLANNED, 'Reduced Speed', 'Low Speed Running'];\nvar REST_LOSS = [UNPLANNED, 'Not Logged', 'Not Logged'];\nvar FORMAT_COLUMNS = [\n  'Brand',\n  'Unit Size',\n  'Unit Count/Format',\n  'Extra Info'\n];\n\nvar iso = msg.iso;\nvar machine = msg.machine;\nvar unique = msg.unique;\nvar info = msg.info;\nvar dayNumber = Date.parse(iso + 'T00:00:00Z') / 86400000;\nvar monthKey = '01/' + iso.slice(5, 7) + '/' + iso.slice(0, 4);\nvar dmy = iso.slice(8, 10) + '/' + iso.slice(5, 7) + '/' + iso.slice(0, 4);\nvar loadedAt = msg.loadedAt || Date.now();\nvar targets = ((flow.get('targets_' + SITE) || {})[unique] || {})[\n  monthKey\n] || {};\nvar buckets = targets.b || {};\nvar formats = flow.get('formats_' + SITE) || {};\nvar notes = [];\n\nfunction lossRow(r, loss, minutes) {\n  var group = loss[0];\n  var sub = loss[1];\n  var name = loss[2];\n  var part = r.product || r.code;\n  var target = buckets[sub];\n  var row = {\n    Date: dayNumber,\n    Time: r.start,\n    MachineName: machine,\n    PartName: part || null,\n    ShiftName: r.shift,\n    OEELossLvl3Group: group,\n    OEELossLvl3SubGroup: sub,\n    OEELossLvl3Desc: name,\n    Duration: Math.round(minutes),\n    SiteName: SITE,\n    'Unique Machine Name': unique,\n    'Breakdown Types': sub,\n    ShiftStartDate: dayNumber,\n    Comment: null,\n    'Product Key': part ? unique + ' ' + part : null,\n    'Volume Key': dmy + ' ' + machine + ' ' + group + ' ' + sub + ' ' + name,\n    'Loss Units': r.speed * minutes / 60,\n    Equipment: loss[3] || 'Unclassed',\n    'Loss Target Key': unique + ' ' + sub + ' ' + monthKey,\n    Value: target === undefined ? null : Math.round(target * 1e4) / 1e4,\n    'Volume Total': msg.capacityDay,\n    'Loss Final Level': name,\n    'Batch ID': r.order || null,\n    Dept: info.Dept,\n    Area: info.Area,\n    'Product Type': info['Product Type'],\n    'Equipment Loss Key': machine + ' ' + name,\n    'Lvl 3 Loss Name': name,\n    'Shift colour': null,\n    'Time in Mins': minutes,\n    'Shift Time': r.shift,\n    'Data Source': DATA_SOURCE,\n    'In EU Report': msg.inEuLosses,\n    target: target === undefined ? null : Math.round(target * 1e4) / 1e6,\n    comment_count: null,\n    loaded_at: loadedAt\n  };\n  var format = formats[unique + ' ' + part] || {};\n  FORMAT_COLUMNS.forEach(function (column) {\n    row[column] = format[column] === undefined ? null : format[column];\n  });\n  return row;\n}\n\nvar losses = [];\nvar minutesDay = 0;\nmsg.rows.forEach(function (r) {\n  var label = r.shift + ' ' + (r.order || r.code);\n  var sum = 0;\n  Object.keys(LOSSES).forEach(function (column) {\n    var minutes = r.losses[column];\n    if (minutes < 0) {\n      notes.push(label + ': negative ' + column + ' ' + minutes);\n    }\n    if (minutes > 0) {\n      losses.push(lossRow(r, LOSSES[column], minutes));\n      sum += minutes;\n    }\n  });\n  var rest = r.losses[REST];\n  // Below 1 minute is rounding of cases x units per case / speed.\n  if (rest < -1) {\n    notes.push(label + ': negative remainder ' + Math.round(rest));\n  }\n  var total = Math.max(rest, 0);\n  var speed = Math.min(Math.max(r.losses[SPEED], 0), total);\n  if (speed > 0) {\n    losses.push(lossRow(r, SPEED_LOSS, speed));\n  }\n  if (total - speed > 0) {\n    losses.push(lossRow(r, REST_LOSS, total - speed));\n  }\n  sum += total;\n  minutesDay += sum;\n  // The rule of the workbook: run time + all losses = net operation time.\n  if (Math.abs(r.runTime + sum - r.net) > 1) {\n    var check = label + ': run time ' + Math.round(r.runTime);\n    check += ' + losses ' + Math.round(sum) + ' <> net time ' + r.net;\n    notes.push(check);\n  }\n});\n\nmsg.tables.Daily_Losses_EU = losses;\nmsg.notes = notes;\nvar log = machine + ' ' + iso + ': plan ' + msg.tables.Plan_OPT_EU.length;\nlog += ', losses ' + losses.length + ' (' + Math.round(minutesDay);\nlog += ' min)';\nif (notes.length) {\n  log += ', notes: ' + notes.join(' / ');\n}\nreturn [\n  msg,\n  {\n    topic: 'log',\n    payload: log\n  }\n];\n",
+    "outputs": 1,
+    "language": "javascript",
+    "noerr": 0,
+    "x": 440,
+    "y": 1860,
+    "wires": [
+      [
+        "5aa71.850287"
+      ]
+    ]
+  },
+  {
+    "z": "e2c8f.21ee79",
+    "id": "5e84f.8834b9",
+    "type": "link out",
+    "name": "to PLAN TABLE",
+    "mode": "link",
+    "links": [
+      "5c960.869ba0"
+    ],
+    "x": 800,
+    "y": 1800,
+    "wires": []
+  },
+  {
+    "z": "e2c8f.21ee79",
+    "id": "6262d.8b66eb",
+    "type": "link out",
+    "name": "to UTIL TABLE",
+    "mode": "link",
+    "links": [
+      "6073e.89cdd2"
+    ],
+    "x": 800,
+    "y": 1840,
+    "wires": []
+  },
+  {
+    "z": "e2c8f.21ee79",
+    "id": "6640b.8e991d",
+    "type": "link out",
+    "name": "to LOSS TABLE",
+    "mode": "link",
+    "links": [
+      "6451c.8d0004"
+    ],
+    "x": 800,
+    "y": 1880,
+    "wires": []
+  },
+  {
+    "z": "e2c8f.21ee79",
+    "id": "682fa.903236",
+    "type": "link out",
+    "name": "to ANSWER",
+    "mode": "link",
+    "links": [
+      "fdda1.384dd7"
+    ],
+    "x": 800,
+    "y": 1920,
+    "wires": []
+  },
+  {
+    "z": "e2c8f.21ee79",
+    "id": "6c0d8.936468",
+    "type": "link out",
+    "name": "to FACT",
+    "mode": "link",
+    "links": [
+      "6a1e9.91cb4f"
+    ],
+    "x": 800,
+    "y": 1960,
+    "wires": []
+  },
+  {
+    "z": "e2c8f.21ee79",
+    "id": "5aa71.850287",
+    "type": "function",
+    "name": "9.3 Route the tables",
+    "func": "// Sends the rows of one line and day to the three table lanes. In:\n// msg.tables (t2, t3), msg.machine, msg.iso, msg.notes. Out 1 to 3: the\n// tables (nothing in dry run). Out 4: one log line. Out 5: the rows for\n// EU_OEE_Fact (its tab decides on its own dry run).\nvar TABLES = [\n  'Plan_OPT_EU',\n  'Time_Utilisation_EU',\n  'Daily_Losses_EU'\n];\n// Columns of each table (the schema of the parquet node).\nvar COLUMNS = {\n  Plan_OPT_EU: [\n    'Date',\n    'AreaName',\n    'MachineName',\n    'ShiftName',\n    'PartName',\n    'Good Parts',\n    'Capacity',\n    'Total Time',\n    'Planned OpT',\n    'OEE Time',\n    'Downtime Units',\n    'SiteName',\n    'Unique Machine Name',\n    'Product Key',\n    'UPDT Target',\n    'PDT Target',\n    'OEE Target',\n    'Dept',\n    'Area',\n    'Product Type',\n    'Defect Parts',\n    'OEE',\n    'Shift Colour',\n    'ShiftStartTime',\n    'Target',\n    'Targets Key',\n    'Brand',\n    'Unit Size',\n    'Unit Count/Format',\n    'Extra Info',\n    'Data Source',\n    'In EU Report',\n    'source_hours',\n    'loaded_at'\n  ],\n  Time_Utilisation_EU: [\n    'Date',\n    'MachineName',\n    'OEE Time Total',\n    'Total Time Total',\n    'Planned OPT Total',\n    'SiteName',\n    'Unique Machine Name',\n    'All Time',\n    'Dept',\n    'Area',\n    'Product Type',\n    'Data Source',\n    'In EU Report',\n    'loaded_at'\n  ],\n  Daily_Losses_EU: [\n    'Date',\n    'Time',\n    'MachineName',\n    'PartName',\n    'ShiftName',\n    'OEELossLvl3Group',\n    'OEELossLvl3SubGroup',\n    'OEELossLvl3Desc',\n    'Duration',\n    'SiteName',\n    'Unique Machine Name',\n    'Breakdown Types',\n    'ShiftStartDate',\n    'Comment',\n    'Product Key',\n    'Volume Key',\n    'Loss Units',\n    'Equipment',\n    'Loss Target Key',\n    'Value',\n    'Volume Total',\n    'Loss Final Level',\n    'Batch ID',\n    'Dept',\n    'Area',\n    'Product Type',\n    'Equipment Loss Key',\n    'Lvl 3 Loss Name',\n    'Shift colour',\n    'Time in Mins',\n    'Brand',\n    'Unit Size',\n    'Unit Count/Format',\n    'Extra Info',\n    'Shift Time',\n    'Data Source',\n    'In EU Report',\n    'target',\n    'comment_count',\n    'loaded_at'\n  ]\n};\n\nvar cfg = flow.get('cfg');\nvar out = [\n  null,\n  null,\n  null,\n  null,\n  []\n];\nvar counts = [];\n\nTABLES.forEach(function (table, i) {\n  var rows = msg.tables[table].map(function (row) {\n    var full = {};\n    COLUMNS[table].forEach(function (column) {\n      full[column] = row[column] === undefined ? null : row[column];\n    });\n    return full;\n  });\n  counts.push(table + ' ' + rows.length);\n  if (!rows.length) {\n    return;\n  }\n  out[4].push({\n    topic: 'fact',\n    table: table,\n    rows: rows,\n    site: cfg.site,\n    month: msg.iso + '_' + msg.machine,\n    day: msg.iso,\n    mode: 'excel',\n    out: cfg.liveFolder,\n    source: cfg.source,\n    failed: [],\n    skipped: [],\n    itemCount: 1\n  });\n  if (cfg.dryRun) {\n    return;\n  }\n  out[i] = {\n    payload: rows,\n    table: table,\n    iso: msg.iso,\n    machine: msg.machine\n  };\n});\n\nvar mode = cfg.dryRun ? 'dry run, nothing written' : 'written';\nmsg.logLevel = (msg.notes || []).length ? 'warn' : 'info';\nmsg.logText = msg.machine + ' ' + msg.iso + ' (' + mode + '): ' +\n  counts.join(', ');\nif ((msg.notes || []).length) {\n  msg.logText += '; notes: ' + msg.notes.join(' | ');\n}\nout[3] = msg;\nreturn out;\n",
+    "outputs": 5,
+    "language": "javascript",
+    "noerr": 0,
+    "x": 660,
+    "y": 1880,
+    "wires": [
+      [
+        "5e84f.8834b9"
+      ],
+      [
+        "6262d.8b66eb"
+      ],
+      [
+        "6640b.8e991d"
+      ],
+      [
+        "682fa.903236"
+      ],
+      [
+        "6c0d8.936468"
+      ]
+    ]
+  },
+  {
+    "z": "e2c8f.21ee79",
+    "id": "6dfc7.94fd81",
+    "type": "comment",
+    "name": "[10] Plan_OPT_EU",
+    "info": "STAGE 10 - <root>/report/Plan_OPT_EU/site=Tuzla/Plan_OPT_EU_<day>_<line>_excel.parquet: a resend of a line and day replaces the file.",
+    "x": 140,
+    "y": 2020,
+    "wires": []
+  },
+  {
+    "z": "e2c8f.21ee79",
+    "id": "5c960.869ba0",
+    "type": "link in",
+    "name": "PLAN TABLE",
+    "links": [
+      "5e84f.8834b9"
+    ],
+    "x": 60,
+    "y": 2100,
+    "wires": [
+      [
+        "6feb6.96969a"
+      ]
+    ]
+  },
+  {
+    "z": "e2c8f.21ee79",
+    "id": "6feb6.96969a",
+    "type": "parquet",
+    "name": "Write Plan_OPT_EU parquet",
+    "option": "write",
+    "columns": [
+      {
+        "column": "Date",
+        "type": "DATE"
+      },
+      {
+        "column": "AreaName",
+        "type": "UTF8"
+      },
+      {
+        "column": "MachineName",
+        "type": "UTF8"
+      },
+      {
+        "column": "ShiftName",
+        "type": "UTF8"
+      },
+      {
+        "column": "PartName",
+        "type": "UTF8"
+      },
+      {
+        "column": "Good Parts",
+        "type": "INT64"
+      },
+      {
+        "column": "Capacity",
+        "type": "DOUBLE"
+      },
+      {
+        "column": "Total Time",
+        "type": "DOUBLE"
+      },
+      {
+        "column": "Planned OpT",
+        "type": "DOUBLE"
+      },
+      {
+        "column": "OEE Time",
+        "type": "DOUBLE"
+      },
+      {
+        "column": "Downtime Units",
+        "type": "DOUBLE"
+      },
+      {
+        "column": "SiteName",
+        "type": "UTF8"
+      },
+      {
+        "column": "Unique Machine Name",
+        "type": "UTF8"
+      },
+      {
+        "column": "Product Key",
+        "type": "UTF8"
+      },
+      {
+        "column": "UPDT Target",
+        "type": "DOUBLE"
+      },
+      {
+        "column": "PDT Target",
+        "type": "DOUBLE"
+      },
+      {
+        "column": "OEE Target",
+        "type": "DOUBLE"
+      },
+      {
+        "column": "Dept",
+        "type": "UTF8"
+      },
+      {
+        "column": "Area",
+        "type": "UTF8"
+      },
+      {
+        "column": "Product Type",
+        "type": "UTF8"
+      },
+      {
+        "column": "Defect Parts",
+        "type": "INT64"
+      },
+      {
+        "column": "OEE",
+        "type": "DOUBLE"
+      },
+      {
+        "column": "Shift Colour",
+        "type": "UTF8"
+      },
+      {
+        "column": "ShiftStartTime",
+        "type": "TIMESTAMP_MILLIS"
+      },
+      {
+        "column": "Target",
+        "type": "DOUBLE"
+      },
+      {
+        "column": "Targets Key",
+        "type": "UTF8"
+      },
+      {
+        "column": "Brand",
+        "type": "UTF8"
+      },
+      {
+        "column": "Unit Size",
+        "type": "UTF8"
+      },
+      {
+        "column": "Unit Count/Format",
+        "type": "UTF8"
+      },
+      {
+        "column": "Extra Info",
+        "type": "UTF8"
+      },
+      {
+        "column": "Data Source",
+        "type": "UTF8"
+      },
+      {
+        "column": "In EU Report",
+        "type": "BOOLEAN"
+      },
+      {
+        "column": "source_hours",
+        "type": "INT64"
+      },
+      {
+        "column": "loaded_at",
+        "type": "TIMESTAMP_MILLIS"
+      }
+    ],
+    "rcolumns": "",
+    "multi": "multiple",
+    "outputPty": "payload",
+    "outputPtyType": "msg",
+    "engine": "parquetjs",
+    "x": 220,
+    "y": 2100,
+    "wires": [
+      [
+        "71da5.982fb3"
+      ]
+    ]
+  },
+  {
+    "z": "e2c8f.21ee79",
+    "id": "71da5.982fb3",
+    "type": "function",
+    "name": "10.1 Set Plan_OPT_EU path",
+    "func": "// Sets the file path of one table, line and day: <report>/<table>/site=\n// Chartres/<table>_<YYYY-MM-DD>_<line>_excel.parquet. In: the parquet node\n// output (msg.iso, msg.machine). Out: msg.path and msg.filename.\n// The name is fixed: a resend of the same line and day replaces the file.\nvar TABLE = 'Plan_OPT_EU';\nvar cfg = flow.get('cfg');\n\nmsg.path = cfg.liveFolder + '/' + TABLE + '/site=' + cfg.site;\nmsg.path += '/' + TABLE + '_' + msg.iso + '_' + msg.machine;\nmsg.path += '_' + cfg.source + '.parquet';\nmsg.filename = msg.path.split('/').pop();\nreturn msg;\n",
+    "outputs": 1,
+    "language": "javascript",
+    "noerr": 0,
+    "x": 480,
+    "y": 2100,
+    "wires": [
+      [
+        "73c94.99c8cc"
+      ]
+    ]
+  },
+  {
+    "z": "e2c8f.21ee79",
+    "id": "73c94.99c8cc",
+    "type": "write object",
+    "name": "Plan_OPT_EU to data lake",
+    "path": "",
+    "mode": "object",
+    "x": 740,
+    "y": 2100,
+    "wires": []
+  },
+  {
+    "z": "e2c8f.21ee79",
+    "id": "75b83.9b61e5",
+    "type": "comment",
+    "name": "[11] Time_Utilisation_EU",
+    "info": "STAGE 11 - <root>/report/Time_Utilisation_EU/site=Tuzla/Time_Utilisation_EU_<day>_<line>_excel.parquet: a resend of a line and day replaces the file.",
+    "x": 160,
+    "y": 2240,
+    "wires": []
+  },
+  {
+    "z": "e2c8f.21ee79",
+    "id": "6073e.89cdd2",
+    "type": "link in",
+    "name": "UTIL TABLE",
+    "links": [
+      "6262d.8b66eb"
+    ],
+    "x": 60,
+    "y": 2320,
+    "wires": [
+      [
+        "77a72.9cfafe"
+      ]
+    ]
+  },
+  {
+    "z": "e2c8f.21ee79",
+    "id": "77a72.9cfafe",
+    "type": "parquet",
+    "name": "Write Time_Utilisation_EU parquet",
+    "option": "write",
+    "columns": [
+      {
+        "column": "Date",
+        "type": "DATE"
+      },
+      {
+        "column": "MachineName",
+        "type": "UTF8"
+      },
+      {
+        "column": "OEE Time Total",
+        "type": "DOUBLE"
+      },
+      {
+        "column": "Total Time Total",
+        "type": "DOUBLE"
+      },
+      {
+        "column": "Planned OPT Total",
+        "type": "DOUBLE"
+      },
+      {
+        "column": "SiteName",
+        "type": "UTF8"
+      },
+      {
+        "column": "Unique Machine Name",
+        "type": "UTF8"
+      },
+      {
+        "column": "All Time",
+        "type": "INT64"
+      },
+      {
+        "column": "Dept",
+        "type": "UTF8"
+      },
+      {
+        "column": "Area",
+        "type": "UTF8"
+      },
+      {
+        "column": "Product Type",
+        "type": "UTF8"
+      },
+      {
+        "column": "Data Source",
+        "type": "UTF8"
+      },
+      {
+        "column": "In EU Report",
+        "type": "BOOLEAN"
+      },
+      {
+        "column": "loaded_at",
+        "type": "TIMESTAMP_MILLIS"
+      }
+    ],
+    "rcolumns": "",
+    "multi": "multiple",
+    "outputPty": "payload",
+    "outputPtyType": "msg",
+    "engine": "parquetjs",
+    "x": 260,
+    "y": 2320,
+    "wires": [
+      [
+        "79961.9e9417"
+      ]
+    ]
+  },
+  {
+    "z": "e2c8f.21ee79",
+    "id": "79961.9e9417",
+    "type": "function",
+    "name": "11.1 Set Time_Utilisation_EU path",
+    "func": "// Sets the file path of one table, line and day: <report>/<table>/site=\n// Chartres/<table>_<YYYY-MM-DD>_<line>_excel.parquet. In: the parquet node\n// output (msg.iso, msg.machine). Out: msg.path and msg.filename.\n// The name is fixed: a resend of the same line and day replaces the file.\nvar TABLE = 'Time_Utilisation_EU';\nvar cfg = flow.get('cfg');\n\nmsg.path = cfg.liveFolder + '/' + TABLE + '/site=' + cfg.site;\nmsg.path += '/' + TABLE + '_' + msg.iso + '_' + msg.machine;\nmsg.path += '_' + cfg.source + '.parquet';\nmsg.filename = msg.path.split('/').pop();\nreturn msg;\n",
+    "outputs": 1,
+    "language": "javascript",
+    "noerr": 0,
+    "x": 580,
+    "y": 2320,
+    "wires": [
+      [
+        "7b850.a02d30"
+      ]
+    ]
+  },
+  {
+    "z": "e2c8f.21ee79",
+    "id": "7b850.a02d30",
+    "type": "write object",
+    "name": "Time_Utilisation_EU to data lake",
+    "path": "",
+    "mode": "object",
+    "x": 900,
+    "y": 2320,
+    "wires": []
+  },
+  {
+    "z": "e2c8f.21ee79",
+    "id": "7d73f.a1c649",
+    "type": "comment",
+    "name": "[12] Daily_Losses_EU",
+    "info": "STAGE 12 - <root>/report/Daily_Losses_EU/site=Tuzla/Daily_Losses_EU_<day>_<line>_excel.parquet: a resend of a line and day replaces the file.",
+    "x": 140,
+    "y": 2460,
+    "wires": []
+  },
+  {
+    "z": "e2c8f.21ee79",
+    "id": "6451c.8d0004",
+    "type": "link in",
+    "name": "LOSS TABLE",
+    "links": [
+      "6640b.8e991d"
+    ],
+    "x": 60,
+    "y": 2540,
+    "wires": [
+      [
+        "7f62e.a35f62"
+      ]
+    ]
+  },
+  {
+    "z": "e2c8f.21ee79",
+    "id": "7f62e.a35f62",
+    "type": "parquet",
+    "name": "Write Daily_Losses_EU parquet",
+    "option": "write",
+    "columns": [
+      {
+        "column": "Date",
+        "type": "DATE"
+      },
+      {
+        "column": "Time",
+        "type": "TIMESTAMP_MILLIS"
+      },
+      {
+        "column": "MachineName",
+        "type": "UTF8"
+      },
+      {
+        "column": "PartName",
+        "type": "UTF8"
+      },
+      {
+        "column": "ShiftName",
+        "type": "UTF8"
+      },
+      {
+        "column": "OEELossLvl3Group",
+        "type": "UTF8"
+      },
+      {
+        "column": "OEELossLvl3SubGroup",
+        "type": "UTF8"
+      },
+      {
+        "column": "OEELossLvl3Desc",
+        "type": "UTF8"
+      },
+      {
+        "column": "Duration",
+        "type": "DOUBLE"
+      },
+      {
+        "column": "SiteName",
+        "type": "UTF8"
+      },
+      {
+        "column": "Unique Machine Name",
+        "type": "UTF8"
+      },
+      {
+        "column": "Breakdown Types",
+        "type": "UTF8"
+      },
+      {
+        "column": "ShiftStartDate",
+        "type": "DATE"
+      },
+      {
+        "column": "Comment",
+        "type": "UTF8"
+      },
+      {
+        "column": "Product Key",
+        "type": "UTF8"
+      },
+      {
+        "column": "Volume Key",
+        "type": "UTF8"
+      },
+      {
+        "column": "Loss Units",
+        "type": "DOUBLE"
+      },
+      {
+        "column": "Equipment",
+        "type": "UTF8"
+      },
+      {
+        "column": "Loss Target Key",
+        "type": "UTF8"
+      },
+      {
+        "column": "Value",
+        "type": "DOUBLE"
+      },
+      {
+        "column": "Volume Total",
+        "type": "DOUBLE"
+      },
+      {
+        "column": "Loss Final Level",
+        "type": "UTF8"
+      },
+      {
+        "column": "Batch ID",
+        "type": "UTF8"
+      },
+      {
+        "column": "Dept",
+        "type": "UTF8"
+      },
+      {
+        "column": "Area",
+        "type": "UTF8"
+      },
+      {
+        "column": "Product Type",
+        "type": "UTF8"
+      },
+      {
+        "column": "Equipment Loss Key",
+        "type": "UTF8"
+      },
+      {
+        "column": "Lvl 3 Loss Name",
+        "type": "UTF8"
+      },
+      {
+        "column": "Shift colour",
+        "type": "UTF8"
+      },
+      {
+        "column": "Time in Mins",
+        "type": "DOUBLE"
+      },
+      {
+        "column": "Brand",
+        "type": "UTF8"
+      },
+      {
+        "column": "Unit Size",
+        "type": "UTF8"
+      },
+      {
+        "column": "Unit Count/Format",
+        "type": "UTF8"
+      },
+      {
+        "column": "Extra Info",
+        "type": "UTF8"
+      },
+      {
+        "column": "Shift Time",
+        "type": "UTF8"
+      },
+      {
+        "column": "Data Source",
+        "type": "UTF8"
+      },
+      {
+        "column": "In EU Report",
+        "type": "BOOLEAN"
+      },
+      {
+        "column": "target",
+        "type": "DOUBLE"
+      },
+      {
+        "column": "comment_count",
+        "type": "INT64"
+      },
+      {
+        "column": "loaded_at",
+        "type": "TIMESTAMP_MILLIS"
+      }
+    ],
+    "rcolumns": "",
+    "multi": "multiple",
+    "outputPty": "payload",
+    "outputPtyType": "msg",
+    "engine": "parquetjs",
+    "x": 240,
+    "y": 2540,
+    "wires": [
+      [
+        "8151d.a4f87b"
+      ]
+    ]
+  },
+  {
+    "z": "e2c8f.21ee79",
+    "id": "8151d.a4f87b",
+    "type": "function",
+    "name": "12.1 Set Daily_Losses_EU path",
+    "func": "// Sets the file path of one table, line and day: <report>/<table>/site=\n// Chartres/<table>_<YYYY-MM-DD>_<line>_excel.parquet. In: the parquet node\n// output (msg.iso, msg.machine). Out: msg.path and msg.filename.\n// The name is fixed: a resend of the same line and day replaces the file.\nvar TABLE = 'Daily_Losses_EU';\nvar cfg = flow.get('cfg');\n\nmsg.path = cfg.liveFolder + '/' + TABLE + '/site=' + cfg.site;\nmsg.path += '/' + TABLE + '_' + msg.iso + '_' + msg.machine;\nmsg.path += '_' + cfg.source + '.parquet';\nmsg.filename = msg.path.split('/').pop();\nreturn msg;\n",
+    "outputs": 1,
+    "language": "javascript",
+    "noerr": 0,
+    "x": 520,
+    "y": 2540,
+    "wires": [
+      [
+        "8340c.a69194"
+      ]
+    ]
+  },
+  {
+    "z": "e2c8f.21ee79",
+    "id": "8340c.a69194",
+    "type": "write object",
+    "name": "Daily_Losses_EU to data lake",
+    "path": "",
+    "mode": "object",
+    "x": 800,
+    "y": 2540,
+    "wires": []
+  },
+  {
+    "z": "e2c8f.21ee79",
+    "id": "852fb.a82aad",
+    "type": "comment",
+    "name": "[13] ANSWER",
+    "info": "STAGE 13 - every answer and every line-day log arrives here: only a request is answered.",
+    "x": 120,
+    "y": 2680,
+    "wires": []
+  },
+  {
+    "z": "e2c8f.21ee79",
+    "id": "fdda1.384dd7",
+    "type": "link in",
+    "name": "ANSWER",
+    "links": [
+      "ffc90.39e6f0",
+      "03a6e.3d1922",
+      "58b82.83696e",
+      "682fa.903236",
+      "92b84.b35a5c"
+    ],
+    "x": 60,
+    "y": 2760,
+    "wires": [
+      [
+        "871ea.a9c3c6"
+      ]
+    ]
+  },
+  {
+    "z": "e2c8f.21ee79",
+    "id": "8afc8.acf5f8",
+    "type": "link out",
+    "name": "to LOG",
+    "mode": "link",
+    "links": [
+      "4f0d7.7b6bf1"
+    ],
+    "x": 340,
+    "y": 2780,
+    "wires": []
+  },
+  {
+    "z": "e2c8f.21ee79",
+    "id": "871ea.a9c3c6",
+    "type": "function",
+    "name": "13.1 Send answer",
+    "func": "// Answers the sender and logs the request. In: msg.statusCode, msg.payload\n// (the answer), msg.logText, msg.logLevel, msg.row. Out 1: the http response\n// (only for a request with msg.res). Out 2: one log line.\nvar cfg = flow.get('cfg') || {};\nvar status = msg.statusCode || 200;\n\n// An error caught in the request lane: answer 500, Power Automate retries.\nif (msg.error && !msg.statusCode) {\n  status = 500;\n  msg.payload = {\n    status: 'error',\n    detail: String(msg.error.message || msg.error).slice(0, 200)\n  };\n  msg.logText = 'error in ' + (msg.error.source && msg.error.source.name) +\n    ': ' + String(msg.error.message || msg.error).slice(0, 200);\n}\n\nvar day = msg.row && msg.row.iso;\nif (!day) {\n  day = new Date().toISOString().slice(0, 10);\n}\nvar mode = cfg.dryRun ? 'dry-run' : 'live';\nvar text = msg.logText || ('answer ' + status);\nvar level = msg.logLevel || 'info';\nif (status >= 500) {\n  level = 'failed';\n}\nvar line = {\n  payload: day + ' [' + mode + '] ' + text,\n  level: level,\n  source: 'tuzla-live'\n};\n\nif (!msg.res) {\n  return [null, line];\n}\nvar answer = {\n  _msgid: msg._msgid,\n  req: msg.req,\n  res: msg.res,\n  statusCode: status,\n  headers: {\n    'content-type': 'application/json'\n  },\n  payload: msg.payload\n};\nreturn [answer, line];\n",
+    "outputs": 2,
+    "language": "javascript",
+    "noerr": 0,
+    "x": 200,
+    "y": 2760,
+    "wires": [
+      [
+        "890d9.ab5cdf"
+      ],
+      [
+        "8afc8.acf5f8"
+      ]
+    ]
+  },
+  {
+    "z": "e2c8f.21ee79",
+    "id": "890d9.ab5cdf",
+    "type": "http response",
+    "name": "Answer Power Automate",
+    "statusCode": "",
+    "headers": {},
+    "x": 420,
+    "y": 2740,
+    "wires": []
+  },
+  {
+    "z": "e2c8f.21ee79",
+    "id": "8ceb7.ae8f11",
+    "type": "comment",
+    "name": "[14] TO EU OEE FACT",
+    "info": "STAGE 14 - the rows each table writes to report/ (the line source of this tab) also go to the tab EU OEE Fact write, which maps them to the 65 columns of EU_OEE_Fact and writes one file per site, day and record type. Its own DRY_RUN decides; nothing here writes.",
+    "x": 140,
+    "y": 2900,
+    "wires": []
+  },
+  {
+    "z": "e2c8f.21ee79",
+    "id": "6a1e9.91cb4f",
+    "type": "link in",
+    "name": "FACT",
+    "links": [
+      "6c0d8.936468"
+    ],
+    "x": 60,
+    "y": 2980,
+    "wires": [
+      [
+        "f4c7a.e0e0f4"
+      ]
+    ]
+  },
+  {
+    "z": "e2c8f.21ee79",
+    "id": "f4c7a.e0e0f4",
+    "type": "link out",
+    "name": "to eu-oee-fact WRITE",
+    "mode": "link",
+    "links": [
+      "f4c7a.e0e0fa"
+    ],
+    "x": 120,
+    "y": 2980,
+    "wires": []
+  },
+  {
+    "z": "e2c8f.21ee79",
+    "id": "90c95.b1c143",
+    "type": "comment",
+    "name": "[15] REQUEST ERRORS",
+    "info": "STAGE 15 - an error in a node of the request or row lane is answered with 500.",
+    "x": 140,
+    "y": 3120,
+    "wires": []
+  },
+  {
+    "z": "e2c8f.21ee79",
+    "id": "92b84.b35a5c",
+    "type": "link out",
+    "name": "to ANSWER",
+    "mode": "link",
+    "links": [
+      "fdda1.384dd7"
+    ],
+    "x": 280,
+    "y": 3200,
+    "wires": []
+  },
+  {
+    "z": "e2c8f.21ee79",
+    "id": "94a73.b4f375",
+    "type": "catch",
+    "name": "Catch request errors",
+    "scope": [
+      "f2407.2eb741",
+      "f61e5.31e973",
+      "fbeb2.36b4be",
+      "54da4.80373c",
+      "56c93.81d055",
+      "5aa71.850287"
+    ],
+    "uncaught": false,
+    "x": 140,
+    "y": 3200,
+    "wires": [
+      [
+        "92b84.b35a5c"
+      ]
+    ]
+  },
+  {
+    "z": "e2c8f.21ee79",
+    "id": "96962.b68c8e",
+    "type": "comment",
+    "name": "[16] ERRORS",
+    "info": "STAGE 16 - a catch node takes every error raised by a node of this tab and turns it into a log line with the name of the node and the message of the API (for example the limit message of evaluateKPIs). Errors of the log nodes themselves are not logged again.",
+    "x": 120,
+    "y": 3340,
+    "wires": []
+  },
+  {
+    "z": "e2c8f.21ee79",
+    "id": "9a740.b9bec0",
+    "type": "catch",
+    "name": "Catch errors",
+    "scope": null,
+    "uncaught": false,
+    "x": 120,
+    "y": 3420,
+    "wires": [
+      [
+        "98851.b825a7"
+      ]
+    ]
+  },
+  {
+    "z": "e2c8f.21ee79",
+    "id": "9c62f.bb57d9",
+    "type": "link out",
+    "name": "to LOG",
+    "mode": "link",
+    "links": [
+      "4f0d7.7b6bf1"
+    ],
+    "x": 460,
+    "y": 3420,
+    "wires": []
+  },
+  {
+    "z": "e2c8f.21ee79",
+    "id": "98851.b825a7",
+    "type": "function",
+    "name": "16.1 Describe error",
+    "func": "// Turns an error caught by the catch node into a log line.\n// In: the message of a catch node (msg.error).\n// Out: a log line for the shared log. Errors of the log nodes themselves\n// are dropped (no log loop).\nvar err = msg.error || {};\nvar source = (err.source && err.source.name) || 'unknown node';\n\nfunction textOf(value) {\n  if (value === undefined || value === null) {\n    return '';\n  }\n  if (typeof value === 'string') {\n    return value;\n  }\n  return JSON.stringify(value);\n}\n\n// Takes the API message out of an error body when there is one.\nfunction apiMessage(value) {\n  var body = value;\n  if (typeof value === 'string') {\n    try {\n      body = JSON.parse(value);\n    } catch (e) {\n      return value;\n    }\n  }\n  var data = body && body.data;\n  var list = (data && data.errors) || (body && body.errors);\n  if (list && list.length && list[0].message) {\n    return list[0].message;\n  }\n  return textOf(value);\n}\n\nif (msg.logBatch) {\n  node.status({\n    fill: 'red',\n    shape: 'ring',\n    text: 'log write failed'\n  });\n  return null;\n}\n\nvar text = '';\nif (msg.day) {\n  text += msg.day + ' [' + msg.mode + '] ';\n}\ntext += 'ERROR in ' + source + ': ' + apiMessage(err.message);\nreturn {\n  topic: 'log',\n  payload: text,\n  level: 'error',\n  source: source\n};\n",
+    "outputs": 1,
+    "language": "javascript",
+    "noerr": 0,
+    "x": 320,
+    "y": 3420,
+    "wires": [
+      [
+        "9c62f.bb57d9"
+      ]
+    ]
+  },
+  {
+    "z": "e2c8f.21ee79",
+    "id": "9e51e.bcf0f2",
+    "type": "comment",
+    "name": "[17] LOG",
+    "info": "STAGE 17 - every log line arrives here through the link \"to LOG\". 1 turns a line into a row (time, flow, site, production day, level) and shows it in the debug sidebar. The join collects the rows for 30 s, the delay lets one batch pass every 10 s so two writes do not overlap, 3 sets the file of the month and the read node loads the old file. A read of a file that does not exist answers nothing (only a warning), so the same batch also goes through a 10 s wait to the append step. The log is written whatever the dry-run switch says.",
+    "x": 100,
+    "y": 3560,
+    "wires": []
+  },
+  {
+    "z": "e2c8f.21ee79",
+    "id": "4f0d7.7b6bf1",
+    "type": "link in",
+    "name": "LOG",
+    "links": [
+      "50fc6.7d050a",
+      "8afc8.acf5f8",
+      "9c62f.bb57d9"
+    ],
+    "x": 60,
+    "y": 3640,
+    "wires": [
+      [
+        "a040d.be8a0b"
+      ]
+    ]
+  },
+  {
+    "z": "e2c8f.21ee79",
+    "id": "a040d.be8a0b",
+    "type": "function",
+    "name": "17.1 Format log line",
+    "func": "// Turns one log message into a row for the log file.\n// In: msg.payload = log text (optional msg.level and msg.source).\n// Out: msg.payload = the row, msg.line = the text for the debug node.\nvar FLOW_NAME = 'tuzla-live';\nvar cfg = flow.get('cfg') || {};\nvar text = String(msg.payload);\n\nvar seq = (flow.get('logSeq') || 0) + 1;\nflow.set('logSeq', seq);\n\n// Most lines start with the production day and the mode: \"2026-09-01 [x] \".\nvar day = '';\nvar mode = '';\nvar message = text;\nvar parts = /^(\\d{4}-\\d{2}-\\d{2}) \\[([^\\]]*)\\] ([\\s\\S]*)$/.exec(text);\nif (parts) {\n  day = parts[1];\n  mode = parts[2];\n  message = parts[3];\n}\n\nvar level = msg.level;\nif (!level) {\n  if (/FAILED/.test(message)) {\n    level = 'failed';\n  } else if (/NOTHING TO WRITE/.test(message)) {\n    level = 'warn';\n  } else {\n    level = 'info';\n  }\n}\n\nmsg.line = text;\nmsg.payload = {\n  ts_utc: new Date().toISOString(),\n  seq: seq,\n  flow: FLOW_NAME,\n  site: cfg.site || 'all',\n  production_day: day,\n  mode: mode,\n  level: level,\n  source: msg.source || 'flow',\n  message: message\n};\nreturn msg;\n",
+    "outputs": 1,
+    "language": "javascript",
+    "noerr": 0,
+    "x": 200,
+    "y": 3640,
+    "wires": [
+      [
+        "a22fc.c02324",
+        "a41eb.c1bc3d"
+      ]
+    ]
+  },
+  {
+    "z": "e2c8f.21ee79",
+    "id": "a22fc.c02324",
+    "type": "join",
+    "name": "Collect log lines",
+    "mode": "custom",
+    "build": "array",
+    "property": "payload",
+    "propertyType": "msg",
+    "key": "topic",
+    "joiner": "\\n",
+    "joinerType": "str",
+    "accumulate": false,
+    "useparts": false,
+    "timeout": "30",
+    "count": "",
+    "reduceRight": false,
+    "reduceExp": "",
+    "reduceInit": "",
+    "reduceInitType": "",
+    "reduceFixup": "",
+    "x": 420,
+    "y": 3620,
+    "wires": [
+      [
+        "a60da.c35556"
+      ]
+    ]
+  },
+  {
+    "z": "e2c8f.21ee79",
+    "id": "a41eb.c1bc3d",
+    "type": "debug",
+    "name": "Run log",
+    "active": true,
+    "tosidebar": true,
+    "console": false,
+    "tostatus": false,
+    "complete": "line",
+    "targetType": "msg",
+    "x": 380,
+    "y": 3660,
+    "wires": []
+  },
+  {
+    "z": "e2c8f.21ee79",
+    "id": "a60da.c35556",
+    "type": "delay",
+    "name": "One log batch per 10 s",
+    "pauseType": "rate",
+    "timeout": "1",
+    "timeoutUnits": "seconds",
+    "rate": "1",
+    "nbRateUnits": "10",
+    "rateUnits": "second",
+    "randomFirst": "1",
+    "randomLast": "1",
+    "randomUnits": "seconds",
+    "drop": false,
+    "powerMode": false,
+    "x": 640,
+    "y": 3640,
+    "wires": [
+      [
+        "a7fc9.c4ee6f"
+      ]
+    ]
+  },
+  {
+    "z": "e2c8f.21ee79",
+    "id": "a7fc9.c4ee6f",
+    "type": "function",
+    "name": "17.2 Build log write",
+    "func": "// Prepares the write of one batch of log rows (the read node runs next).\n// In: msg.payload = array of log rows from the join node.\n// Out: msg.path = file of the month, msg.logRows, msg.logBatchId, no payload.\n// msg.logBatch keeps errors of the log nodes themselves out of the log.\nvar FLOW_NAME = 'tuzla-live';\nvar cfg = flow.get('cfg') || {};\nvar root = cfg.root || 'logs_without_root';\nvar rows = msg.payload;\nvar month = rows[0].ts_utc.slice(0, 7);\n\nvar batchNo = (flow.get('logBatchNo') || 0) + 1;\nflow.set('logBatchNo', batchNo);\n\nmsg.logRows = rows;\nmsg.path = root + '/logs/' + FLOW_NAME + '/log_' + month + '.csv';\nmsg.logBatch = true;\nmsg.logBatchId = rows[0].ts_utc + '#' + batchNo;\ndelete msg.payload;\nreturn msg;\n",
+    "outputs": 1,
+    "language": "javascript",
+    "noerr": 0,
+    "x": 880,
+    "y": 3640,
+    "wires": [
+      [
+        "a9eb8.c68788",
+        "abda7.c820a1"
+      ]
+    ]
+  },
+  {
+    "z": "e2c8f.21ee79",
+    "id": "afb85.cb52d3",
+    "type": "link out",
+    "name": "to APPEND",
+    "mode": "link",
+    "links": [
+      "adc96.c9b9ba"
+    ],
+    "x": 1240,
+    "y": 3640,
+    "wires": []
+  },
+  {
+    "z": "e2c8f.21ee79",
+    "id": "a9eb8.c68788",
+    "type": "read object",
+    "name": "Read log file",
+    "path": "",
+    "mode": "object",
+    "x": 1080,
+    "y": 3620,
+    "wires": [
+      [
+        "afb85.cb52d3"
+      ]
+    ]
+  },
+  {
+    "z": "e2c8f.21ee79",
+    "id": "b1a74.ccebec",
+    "type": "link out",
+    "name": "to APPEND",
+    "mode": "link",
+    "links": [
+      "adc96.c9b9ba"
+    ],
+    "x": 1240,
+    "y": 3720,
+    "wires": []
+  },
+  {
+    "z": "e2c8f.21ee79",
+    "id": "abda7.c820a1",
+    "type": "delay",
+    "name": "Wait for read 10 s",
+    "pauseType": "delay",
+    "timeout": "10",
+    "timeoutUnits": "seconds",
+    "rate": "1",
+    "nbRateUnits": "1",
+    "rateUnits": "second",
+    "randomFirst": "1",
+    "randomLast": "5",
+    "randomUnits": "seconds",
+    "drop": false,
+    "powerMode": false,
+    "x": 1100,
+    "y": 3660,
+    "wires": [
+      [
+        "b1a74.ccebec"
+      ]
+    ]
+  },
+  {
+    "z": "e2c8f.21ee79",
+    "id": "b3963.ce8505",
+    "type": "comment",
+    "name": "[18] LOG WRITE",
+    "info": "STAGE 18 - adds the rows of the batch to the old file and writes the whole file back (the data lake has no append). Columns: ts_utc, seq, flow, site, production_day, mode, level, source, message. Every field is quoted, line breaks become a space. The batch arrives twice (read answer and the wait) and is written once. If the read gives no answer for a file this flow wrote before, a new file with a time stamp is written, so the history is never replaced.",
+    "x": 120,
+    "y": 3780,
+    "wires": []
+  },
+  {
+    "z": "e2c8f.21ee79",
+    "id": "adc96.c9b9ba",
+    "type": "link in",
+    "name": "APPEND",
+    "links": [
+      "afb85.cb52d3",
+      "b1a74.ccebec"
+    ],
+    "x": 60,
+    "y": 3860,
+    "wires": [
+      [
+        "b5852.d01e1e"
+      ]
+    ]
+  },
+  {
+    "z": "e2c8f.21ee79",
+    "id": "b5852.d01e1e",
+    "type": "function",
+    "name": "18.1 Append log rows",
+    "func": "// Adds the rows of one batch to the log file of the month.\n// In: msg.payload = the old file (read answered) or nothing (no answer).\n// Out: msg.payload = the whole new file, the data lake has no append.\n// The same batch can arrive twice (read answer, then the wait): once only.\nvar SEPARATOR = ',';\nvar KEEP_IDS = 50;\nvar COLUMNS = [\n  'ts_utc',\n  'seq',\n  'flow',\n  'site',\n  'production_day',\n  'mode',\n  'level',\n  'source',\n  'message'\n];\n\n// Quotes inside a field are doubled, line breaks become a space.\nfunction quote(value) {\n  var text = (value === undefined || value === null) ? '' : String(value);\n  text = text.replace(/\"/g, '\"\"').replace(/[\\r\\n]+/g, ' ');\n  return '\"' + text + '\"';\n}\n\nfunction lineOf(row) {\n  return COLUMNS.map(function (name) {\n    return quote(row[name]);\n  }).join(SEPARATOR);\n}\n\n// The read node gives text, or a serialised buffer.\nfunction decode(payload) {\n  if (typeof payload === 'string') {\n    return payload;\n  }\n  if (payload && payload.type === 'Buffer' && payload.data) {\n    var bin = '';\n    payload.data.forEach(function (byte) {\n      bin += String.fromCharCode(byte);\n    });\n    try {\n      return decodeURIComponent(escape(bin));\n    } catch (e) {\n      return bin;\n    }\n  }\n  return null;\n}\n\nvar rows = msg.logRows.slice();\nrows.sort(function (a, b) {\n  if (a.ts_utc !== b.ts_utc) {\n    return a.ts_utc < b.ts_utc ? -1 : 1;\n  }\n  return a.seq - b.seq;\n});\n\nvar done = flow.get('logDone') || [];\nvar known = flow.get('logKnown') || [];\nif (done.indexOf(msg.logBatchId) >= 0) {\n  return null;\n}\n\nvar path = msg.path;\nvar old = '';\nvar problem = '';\nif (msg.payload === undefined || msg.payload === null) {\n  if (known.indexOf(path) >= 0) {\n    problem = 'read gave no answer for a file written before';\n  }\n} else {\n  old = decode(msg.payload);\n  if (old === null) {\n    old = '';\n    problem = 'old file is not text';\n  }\n}\nif (problem) {\n  // Never replace the old file: write a new one with a time stamp.\n  var stamp = new Date().toISOString().replace(/[-:.TZ]/g, '');\n  path = path.replace(/\\.csv$/, '_' + stamp + '.csv');\n  rows.push({\n    ts_utc: new Date().toISOString(),\n    seq: 0,\n    flow: rows[0].flow,\n    site: rows[0].site,\n    production_day: '',\n    mode: '',\n    level: 'error',\n    source: 'log',\n    message: problem + ', wrote ' + path\n  });\n} else if (known.indexOf(path) < 0) {\n  known.push(path);\n  flow.set('logKnown', known);\n}\n\nvar lines = [];\nif (!old) {\n  lines.push(COLUMNS.map(quote).join(SEPARATOR));\n} else if (old.slice(-1) !== '\\n') {\n  old += '\\n';\n}\nrows.forEach(function (row) {\n  lines.push(lineOf(row));\n});\n\ndone.push(msg.logBatchId);\nflow.set('logDone', done.slice(-KEEP_IDS));\n\nmsg.payload = old + lines.join('\\n') + '\\n';\nmsg.path = path;\ndelete msg.logRows;\nreturn msg;\n",
+    "outputs": 1,
+    "language": "javascript",
+    "noerr": 0,
+    "x": 200,
+    "y": 3860,
+    "wires": [
+      [
+        "b7741.d1b737"
+      ]
+    ]
+  },
+  {
+    "z": "e2c8f.21ee79",
+    "id": "b7741.d1b737",
+    "type": "write object",
+    "name": "Log to data lake",
+    "path": "",
+    "mode": "object",
+    "x": 420,
+    "y": 3860,
+    "wires": []
+  }
+]

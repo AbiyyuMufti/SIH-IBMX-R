@@ -4,7 +4,7 @@
 // Out 2: 400 for a bad payload, else a log line with the counts.
 var SITE = 'Tuzla';
 // Days before this day come from the history load (scripts/tuzla-convert.js).
-var FIRST_DAY = '2026-11-20';
+var FIRST_DAY = '2026-11-29';
 // Most rows in one request (the last 7 days of 6 lines are about 100).
 var MAX_ROWS = 2000;
 // Shift names of the workbook (column Vardiya) to the report names.
@@ -69,7 +69,9 @@ var EXCEL_DAY_0 = Date.UTC(1899, 11, 30);
 // Column names compared without case, accents, spaces or the Excel newline.
 function key(name) {
   return String(name)
-    .replace(/_x000a_/gi, '')
+    .replace(/_x([0-9a-f]{4})_/gi, function (found, hex) {
+      return String.fromCharCode(parseInt(hex, 16));
+    })
     .normalize('NFD')
     .replace(/[̀-ͯ]/g, '')
     .replace(/ı/g, 'i')
@@ -168,6 +170,20 @@ function reader(row) {
   return function (name) {
     return byKey[key(name)];
   };
+}
+
+// A column that is not there would read as 0 minutes: refuse the request.
+var known = reader(input[0] || {});
+var missing = Object.keys(FIELDS)
+  .map(function (field) {
+    return FIELDS[field];
+  })
+  .concat(LOSS_COLUMNS)
+  .filter(function (column) {
+    return known(column) === undefined;
+  });
+if (missing.length) {
+  return reject('columns missing: ' + missing.join(' | '));
 }
 
 var groups = {};

@@ -4,7 +4,7 @@
 |---|---|
 | **What** | Bring the Tuzla OEE workbook `2026_OEE_KPI.xlsx` (table `表12_4` on sheet `Template`, profile: [tuzla-source-files.md](tuzla-source-files.md)) into `Plan_OPT_EU`, `Time_Utilisation_EU`, `Daily_Losses_EU` and `EU_OEE_Fact`: (1) a one-time history load, (2) a Power Automate watch to prove the file is updated every day, (3) a daily update like Chartres live |
 | **One rule set** | The history script runs the SAME function nodes the live tab will run: [t1-read-rows.js](../scripts/vfc/t1-read-rows.js), [t2-plan-time.js](../scripts/vfc/t2-plan-time.js), [t3-loss-rows.js](../scripts/vfc/t3-loss-rows.js), then [e2-fact-rows.js](../scripts/vfc/e2-fact-rows.js) of the fact tab. Lookups through `b5-machine-lookup.js`, `b5-target-lookup.js`, `b5-scope-lookup.js` |
-| **Status (2026-11-19)** | (1) built and run locally: [downloads/tuzla-convert/run3](../downloads/tuzla-convert/run3), checked against the dashboards `Günlük` and `Aylık`, **not uploaded**. (2) guide below, the user builds it. (3) design proposed, **the VFC tab is not built yet** (waits for approval) |
+| **Status (2026-12-01)** | (1) history converter uses the site's Machine Names, GlidePath and Format Mapping workbooks; upload state: see `NOTES.md`. (2) the user builds Power Automate. (3) VFC tab built and equal to the history build offline (`node scripts/test-tuzla-live.js <run>`), not imported yet |
 | **Open with the site** | the loss mapping (section 4), Dept / Area / Product Type of the 6 lines, `In EU Report` for Tuzla, the file location and the 2027 file |
 
 ## 1. History load (built)
@@ -74,7 +74,7 @@ Keep it on for a week. The file is live when: a log line comes on every working 
 
 Signs that it is NOT the live file: no saves for days while the site produces, `LastDate` stays still, or the site says they type into another copy (ask: "is this the file the supervisors type into every day, and where does it live?").
 
-## 3. Daily update (design, waiting for approval)
+## 3. Daily update
 Same shape as Chartres live ([chartres-live.md](chartres-live.md)): Power Automate reads the table and POSTs rows, a VFC tab `Tuzla live` builds the tables with t1 to t3 and writes day files, and sends the rows to the tab `EU OEE Fact write`.
 
 ### 3.1 Power Automate flow `Tuzla OEE daily to VFC`
@@ -82,12 +82,12 @@ Same shape as Chartres live ([chartres-live.md](chartres-live.md)): Power Automa
 |---|---|---|
 | 1 | Trigger `Recurrence` | every 1 hour (as Chartres; the supervisors type through the morning), time zone (UTC+03:00) Istanbul |
 | 2 | `List rows present in a table` | as step 2 of the watch (file, table `表12_4`, ISO 8601, pagination 5000) |
-| 3 | `Filter array` | advanced mode: `@and(not(empty(item()?['Üretim Hattı'])), greaterOrEquals(item()?['Tarih'], formatDateTime(addDays(utcNow(), -7), 'yyyy-MM-dd')))` = the rows of the last 7 days |
+| 3 | `Filter array` | advanced mode: `@and(not(empty(item()?['Üretim Hattı'])), greaterOrEquals(item()?['Tarih'], formatDateTime(addDays(utcNow(), -4), 'yyyy-MM-dd')))` = the rows of the last 4 days |
 | 4 | `HTTP` (premium, available since 2026-11-06) | POST `https://<tenant VFC host>/tuzla-live`, header with the access key of the `http in` node (as for Chartres; never written down), header `Content-Type: application/json`, body `body('Filter_array')` |
 
-Sending the whole last 7 days every hour makes the load safe: a day that is corrected later is rebuilt, a missed run is caught by the next one. About 60 rows of 63 columns per call.
+Sending the last 4 days every hour rebuilds a corrected day and catches a missed run. The tab takes one line and day every 3 s, so a call is written in about 1 to 2 minutes; a longer window is not tested. A request without all the columns of the table is refused (400). The row also carries the line lead (a name): the tab does not read or log it.
 
-### 3.2 VFC tab `Tuzla live` (to build after approval, about 60 nodes)
+### 3.2 VFC tab `Tuzla live` (built, `node scripts/build-vfc-tuzla-live.js`)
 | Lane | Nodes | From Chartres live |
 |---|---|---|
 | Reference | inject at deploy and hourly at minute 7, list and read `machine_names/site=Tuzla`, `glidepaths/site=Tuzla`, `report_scope`; `b5-machine-lookup`, `b5-target-lookup`, `b5-scope-lookup` | same nodes, site `Tuzla`; no format list, no localisation file (the loss map is in t3) |
@@ -130,3 +130,6 @@ Planned stops (Planlı Duruşlar) are `Planned Loss`, unplanned (Plansız Duruş
 | Diğer (remainder) | Not Logged | Not Logged |
 
 Questions for the site: is general cleaning and line check operator asset care or cleaning; is Fire a quality loss for you; should the 120 rows with more stops than time be corrected; Dept / Area / Product Type of the 6 lines; is Tuzla in the EU report.
+
+## 5. Reference files of the site (2026-12-01)
+The converter reads `Machine Names`, `GlidePath Targets` and `Format Mapping` from the site folder (`refs=`) and writes the CSVs the tab reads (`reference/` of the run folder). Targets: OEE, PDT, UPDT and loss buckets from the GlidePath file, only the months it fills. Format: matched by SKU code, then product name; a product that is new after the last run has empty Brand and size until the converter is run again and the Format List uploaded. `Lost Descriptions.xlsx` is not used: it does not map to the workbook columns (question to the site).

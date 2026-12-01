@@ -139,6 +139,7 @@ var targets = ((flow.get('targets_' + SITE) || {})[unique] || {})[
   monthKey
 ] || {};
 var buckets = targets.b || {};
+var formats = flow.get('formats_' + SITE) || {};
 var notes = [];
 
 function lossRow(r, loss, minutes) {
@@ -167,7 +168,7 @@ function lossRow(r, loss, minutes) {
     'Loss Units': r.speed * minutes / 60,
     Equipment: loss[3] || 'Unclassed',
     'Loss Target Key': unique + ' ' + sub + ' ' + monthKey,
-    Value: null,
+    Value: target === undefined ? null : Math.round(target * 1e4) / 1e4,
     'Volume Total': msg.capacityDay,
     'Loss Final Level': name,
     'Batch ID': r.order || null,
@@ -185,8 +186,9 @@ function lossRow(r, loss, minutes) {
     comment_count: null,
     loaded_at: loadedAt
   };
+  var format = formats[unique + ' ' + part] || {};
   FORMAT_COLUMNS.forEach(function (column) {
-    row[column] = null;
+    row[column] = format[column] === undefined ? null : format[column];
   });
   return row;
 }

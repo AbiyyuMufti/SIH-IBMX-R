@@ -33,16 +33,13 @@ if (!OUT || existsSync(OUT)) {
   process.exit(1);
 }
 const LOADED_AT = Date.now();
-// Dept, Area, Product Type per line. PROPOSAL (2026-11-19): Area from the
-// groups of the workbook (Likit Hatlar = liquids, Toz Hatlar = powders),
-// Product Type from the products; to confirm with the site.
-const MACHINE_INFO = {
-  'Corniani-1': ['Packaging - LIQUIDS', 'LIQUIDS', 'Bottle'],
-  'Corniani-2': ['Packaging - LIQUIDS', 'LIQUIDS', 'Bottle'],
-  'Corniani-3': ['Packaging - LIQUIDS', 'LIQUIDS', 'Bottle'],
-  ACMA: ['Packaging - POWDERS', 'POWDERS', 'Box'],
-  FFS: ['Packaging - POWDERS', 'POWDERS', 'Bag'],
-  Doypack: ['Packaging - POWDERS', 'POWDERS', 'Pouch'],
+// The reference workbooks of the site: Machine Names, GlidePath Targets and
+// Format Mapping (folders of refs=).
+const REFS = args.refs ?? 'downloads/05 SITE Tuzla';
+// Glidepath bucket names of the site's file that differ from our subgroups.
+const BUCKET_NAMES = {
+  'Planned Maintainence': 'Planned Maintenance',
+  'Start up and Sanitation': 'Start up and Sanitisation',
 };
 const TABLES = {
   Plan_OPT_EU: pbiPlanSchema,
@@ -117,51 +114,80 @@ const headerAt = template.findIndex((r) => r[1] === 'Üretim Hattı');
 const tableRows = template.slice(headerAt + 1)
   .map((r) => Object.fromEntries(columns.map((c, i) => [c, r[i + 1] ?? ''])))
   .filter((o) => String(o['Üretim Hattı']).trim() !== '');
+// ---- Reference workbooks of the site ----
+const text = (v) => String(v ?? '').replace(/\s+/g, ' ').trim();
+const sheetOf = (path) => Object.values(readXlsx(join(REFS, path)))[0]
+  .filter((r) => r.some((v) => text(v)));
+// The workbook types lines two ways (Acma, ACMA) and the reference files a
+// third (CORNIANI 1): one spelling per line, as in the lake since 2026-11.
+const SPELLING = ['ACMA', 'FFS', 'Doypack', 'Corniani-1', 'Corniani-2', 'Corniani-3'];
+const lineName = (v) => SPELLING.find((l) => key(l) === key(v)) ?? text(v);
+for (const o of tableRows) {
+  o['Üretim Hattı'] = lineName(o['Üretim Hattı']);
+}
+const MACHINE_INFO = Object.fromEntries(sheetOf('Machine Names/Machine Names.xlsx')
+  .slice(1).map((r) => [lineName(r[0]), r.slice(1, 4).map(text)]));
 
 // ---- Reference files of the live tab (written to <out>/reference) ----
-const lineNames = [...new Set(tableRows.map((o) => String(o['Üretim Hattı']).trim()))];
-const machineRows = [['MachineName', 'Dept', 'Area', 'Product Type']];
-for (const line of lineNames) {
-  const info = MACHINE_INFO[line] ?? ['', '', ''];
-  machineRows.push([line, ...info]);
+const lineNames = Object.keys(MACHINE_INFO);
+const unknown = [...new Set(tableRows.map((o) => o['Üretim Hattı']))]
+  .filter((l) => !MACHINE_INFO[l]);
+if (unknown.length) {
+  throw new Error(`lines not in Machine Names: ${unknown.join(', ')}`);
 }
-writeCsv(join(OUT, 'reference/machine_names/site=Tuzla/Tuzla_MachineNames.csv'), machineRows);
+writeCsv(join(OUT, 'reference/machine_names/site=Tuzla/Tuzla_MachineNames.csv'), [
+  ['MachineName', 'Dept', 'Area', 'Product Type'],
+  ...lineNames.map((line) => [line, ...MACHINE_INFO[line]]),
+]);
 // Rows to add to report/Dim/Machine_Names_EU.csv (the line list of the fact).
-const dimRows = lineNames.map((line) => [SITE, line, `${line}-${SITE}`, ...(MACHINE_INFO[line] ?? ['', '', ''])]);
+const dimRows = lineNames.map((line) => [SITE, line, `${line}-${SITE}`, ...MACHINE_INFO[line]]);
 writeCsv(join(OUT, 'reference/Dim/Machine_Names_EU_add_Tuzla.csv'), [
   ['SiteName', 'MachineName', 'Unique Machine Name', 'Dept', 'Area', 'Product Type'],
   ...dimRows,
 ]);
 
-// Glidepath from sheet "2026 Target": OEE per line and month (fractions -> percent).
-const target = sheets['2026 Target'];
-const months = [];
-const glideRows = [];
-let monthCols = null;
-for (const r of target) {
-  const found = r.map((c, i) => [c, i]).filter(([c]) => /^\d{4}-\d{2}$/.test(String(c)));
-  if (found.length) {
-    monthCols = found;
-    for (const [m] of found) {
-      if (!months.includes(m)) {
-        months.push(m);
-      }
-    }
-    continue;
-  }
-  const line = lineNames.find((l) => key(l) === key(r[1]));
-  if (monthCols && line) {
-    glideRows.push([SITE, line, '% OEE', ...monthCols.map(([, i]) =>
-      (r[i] === '' || r[i] === undefined ? '' : Math.round(Number(r[i]) * 1000) / 10))]);
+// Glidepath: the month columns are Excel day numbers, values are percent.
+const glide = sheetOf('GlidePath Targets/Tuzla GlidePath (TEMPLATE).xlsx');
+const filled = glide[0].map((v, i) => [Number(v), i])
+  .filter(([v, i]) => v > 40000 && glide.slice(1).some((r) => text(r[i]) !== ''));
+const dmy = (n) => new Date(Date.UTC(1899, 11, 30) + n * 86400000)
+  .toISOString().slice(0, 10).split('-').reverse().join('/');
+const GLIDE_CSV = join(OUT, 'reference/glidepaths/site=Tuzla/Glidepath Tuzla V1 20261201.csv');
+writeCsv(GLIDE_CSV, [
+  ['Site Name', 'Line', 'OEE Bucket', ...filled.map(([n]) => dmy(n))],
+  ...glide.slice(1).map((r) => [SITE, lineName(r[0]), BUCKET_NAMES[text(r[1])] ?? text(r[1]),
+    ...filled.map(([, i]) => (text(r[i]) === '' ? '' : Math.round(Number(r[i]) * 1e4) / 1e4))]),
+]);
+
+// Format List: one row per line and product name, as the workbook types it.
+// A product is matched by its SKU code, then by its name.
+const mapping = sheetOf('Format Mapping/Format Mapping Update.xlsx').slice(1)
+  .map((r) => ({ line: lineName(r[0]), code: text(r[1]), name: text(r[2]), format: r.slice(3, 6).map(text) }));
+const byCode = new Map(mapping.map((m) => [m.code, m.format]));
+const byName = new Map(mapping.map((m) => [m.name.toUpperCase(), m.format]));
+const formats = new Map(mapping.map((m) => [`${m.line}|${m.name}`, m.format]));
+const noFormat = new Set();
+for (const o of tableRows) {
+  const name = text(o['Ürün Adı']) || text(o['Ürün Kodu']);
+  const found = byCode.get(text(o['Ürün Kodu'])) ?? byName.get(name.toUpperCase());
+  if (found) {
+    formats.set(`${o['Üretim Hattı']}|${name}`, found);
+  } else {
+    noFormat.add(`${o['Üretim Hattı']} ${name}`);
   }
 }
-const glideHead = ['Site Name', 'Line', 'OEE Bucket', ...months.map((m) => `01/${m.slice(5)}/${m.slice(0, 4)}`)];
-writeCsv(join(OUT, 'reference/glidepaths/site=Tuzla/Glidepath Tuzla V1 20261119.csv'), [glideHead, ...glideRows]);
+const FORMAT_CSV = join(OUT, 'reference/format_list/site=Tuzla/Format List Tuzla 20261201.csv');
+writeCsv(FORMAT_CSV, [
+  ['Site Name', 'MachineName', 'Product Name', 'Brand', 'Unit Size', 'Unit Count/Format', 'Extra Info'],
+  ...[...formats].map(([k, [brand, size, count]]) => [SITE, ...k.split('|'), brand, size, count, '']),
+]);
+console.log(`format list: ${formats.size} products, ${noFormat.size} workbook products without one`);
 
 // ---- Lookups through the nodes of the live tab ----
 const refs = [
   ['b5-machine-lookup.js', parseCsv(readFileSync(join(OUT, 'reference/machine_names/site=Tuzla/Tuzla_MachineNames.csv'), 'utf8'))],
-  ['b5-target-lookup.js', parseCsv(readFileSync(join(OUT, 'reference/glidepaths/site=Tuzla/Glidepath Tuzla V1 20261119.csv'), 'utf8'))],
+  ['b5-target-lookup.js', parseCsv(readFileSync(GLIDE_CSV, 'utf8'))],
+  ['b5-format-lookup.js', parseCsv(readFileSync(FORMAT_CSV, 'utf8'))],
   ['b5-scope-lookup.js', parseCsv(readFileSync('config/report_scope.csv', 'utf8'))],
 ];
 for (const [file, rows] of refs) {
@@ -173,7 +199,9 @@ for (const [file, rows] of refs) {
 }
 
 // ---- Rows -> tables (t1 with the first live day moved back) ----
-const early = (t) => t.replace(/var FIRST_DAY = '[^']*';/, "var FIRST_DAY = '2000-01-01';");
+// A whole year is more rows than one live request may carry.
+const early = (t) => t.replace(/var FIRST_DAY = '[^']*';/, "var FIRST_DAY = '2000-01-01';")
+  .replace(/var MAX_ROWS = [0-9]+;/, 'var MAX_ROWS = 100000;');
 const read = runNode('t1-read-rows.js', { payload: tableRows }, early);
 if (!read[0]) {
   throw new Error(`t1: ${read[1].logText}`);

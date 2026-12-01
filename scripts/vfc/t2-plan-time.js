@@ -63,6 +63,7 @@ var iso = msg.iso;
 var monthKey = '01/' + iso.slice(5, 7) + '/' + iso.slice(0, 4);
 var dayNumber = Date.parse(iso + 'T00:00:00Z') / 86400000;
 var loadedAt = msg.loadedAt || Date.now();
+var formats = flow.get('formats_' + SITE) || {};
 // Glidepaths are in percent (61.3): OEE Target with one decimal.
 var targets = ((flow.get('targets_' + SITE) || {})[unique] || {})[
   monthKey
@@ -121,8 +122,9 @@ msg.rows.forEach(function (r) {
     source_hours: null,
     loaded_at: loadedAt
   };
+  var format = formats[unique + ' ' + part] || {};
   FORMAT_COLUMNS.forEach(function (name) {
-    row[name] = null;
+    row[name] = format[name] === undefined ? null : format[name];
   });
   plan.push(row);
 });
