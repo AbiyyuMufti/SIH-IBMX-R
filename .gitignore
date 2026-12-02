@@ -29,3 +29,5 @@ prompt-response/chartres-how-it-works-for-laura.html
 prompt-response/chartres-how-it-works-for-laura.pdf
 prompt-response/chartres-how-it-works-for-laura.pptx
 parquet/
+# run log of the SIH fact routine (scripts/sih-fact-routine.js)
+logs/

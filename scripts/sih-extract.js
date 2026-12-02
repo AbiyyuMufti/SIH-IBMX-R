@@ -6,6 +6,7 @@
 //   node scripts/sih-extract.js setup            step 1: setup per asset
 //   node scripts/sih-extract.js coverage conc=4  step 2: which days have data
 // Window: from=2026-10-01 to=2026-11-30 (production days, inclusive).
+// Folder: out=samples/sih-extract (default).
 // Output: samples/sih-extract/ (git-ignored, client data).
 import { mkdirSync, writeFileSync, readFileSync, existsSync } from 'node:fs';
 import { resolve, dirname } from 'node:path';
@@ -13,8 +14,9 @@ import { fileURLToPath } from 'node:url';
 import { cfg, getToken, fetchRetry, servicePath } from './lib-ih.js';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const OUT = resolve(ROOT, 'samples', 'sih-extract');
 const args = Object.fromEntries(process.argv.slice(3).map((a) => a.split('=')));
+// out=<folder> keeps a run apart (the daily SIH fact routine uses one per day).
+const OUT = resolve(ROOT, args.out || 'samples/sih-extract');
 const MODE = process.argv[2];
 const FROM_DAY = args.from || '2026-10-01';
 const TO_DAY = args.to || '2026-11-30';

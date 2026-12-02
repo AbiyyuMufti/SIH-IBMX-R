@@ -22,7 +22,16 @@ const root = positional[1] || 'eu_report/reference';
 const only = onlyFile
   ? new Set(readFileSync(onlyFile, 'utf8').split(/\r?\n/).filter(Boolean))
   : null;
-const { token } = await getToken();
+let { token } = await getToken();
+let tokenAt = Date.now();
+// A long upload outlives one token: take a new one every 20 minutes.
+async function freshToken() {
+  if (Date.now() - tokenAt > 20 * 60 * 1000) {
+    token = (await getToken()).token;
+    tokenAt = Date.now();
+  }
+  return token;
+}
 let done = 0;
 let skipped = 0;
 let failed = 0;
@@ -49,7 +58,7 @@ for (const rel of filesOf(source)) {
   const lakePath = `${root}/${rel}`;
   const folder = lakePath.replace(/[^/]+$/, '');
   if (!keysOf.has(folder)) {
-    const have = await listObjects(token, folder);
+    const have = await listObjects(await freshToken(), folder);
     keysOf.set(folder, ((have.body.objects && have.body.objects.files) || []).map((f) => f.key));
   }
   const exists = keysOf.get(folder).some((k) => k.endsWith('/' + lakePath));
@@ -58,7 +67,7 @@ for (const rel of filesOf(source)) {
     continue;
   }
   const bytes = readFileSync(join(source, rel));
-  const r = await signedUrl(token, 'upload', lakePath);
+  const r = await signedUrl(await freshToken(), 'upload', lakePath);
   const put = r.url ? await callSigned('PUT', r.url, bytes) : null;
   if (put && put.res.ok) {
     done++;

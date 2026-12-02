@@ -1,6 +1,6 @@
 # Compare the SIH extract (scripts/sih-extract.js) with the live EU_OEE_Fact
 # rows of the lake, per line and production day.
-# Usage: python scripts/sih-compare.py   (reads and writes samples/sih-extract/)
+# Usage: python scripts/sih-compare.py [extract dir]   (default samples/sih-extract/)
 # Output: compare/long.csv (site, line, day, row type, measure, SIH, live,
 # difference, status), compare/names.json, compare/timezone.json,
 # compare/summary.json. Read only, no calls.
@@ -14,7 +14,10 @@ from zoneinfo import ZoneInfo
 
 import polars as pl
 
-ROOT = os.path.join(os.path.dirname(__file__), '..', 'samples', 'sih-extract')
+import sys
+# Optional argument: the extract folder (default samples/sih-extract).
+ROOT = sys.argv[1] if len(sys.argv) > 1 else os.path.join(
+    os.path.dirname(__file__), '..', 'samples', 'sih-extract')
 OUT = os.path.join(ROOT, 'compare')
 os.makedirs(OUT, exist_ok=True)
 SITE_TZ = {

@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SIH per site and line</title>
+<style>
+:root{--bg:#17222b;--panel:#22313c;--ink:#eef2f3;--dim:#9fb0bb;--acc:#ffc400;
+--connected:#4aa3ff;--typed:#4cd07d;--fed:#b98cff;--mixed:#2cc4c4;--test:#ff9f43;
+--nodata:#6b7b87;--notconf:#e5534b;--lakeonly:#3a4b58}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 'IBM Plex Sans',Segoe UI,sans-serif}
+header{position:sticky;top:0;background:#0d1216;padding:12px 28px;z-index:5;display:flex;gap:18px;align-items:baseline}
+header a{color:var(--acc);text-decoration:none}
+header b{font-size:18px}
+main{max-width:1500px;margin:0 auto;padding:24px 28px 80px}
+h1{font:700 40px 'Barlow Condensed',Arial Narrow,sans-serif;text-transform:uppercase;margin:6px 0 4px}
+h2{font:700 26px 'Barlow Condensed',Arial Narrow,sans-serif;text-transform:uppercase;color:var(--acc);margin:28px 0 8px}
+p{margin:8px 0;max-width:1000px}.dim{color:var(--dim)}
+a{color:var(--acc)}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th{text-align:left;color:var(--dim);border-bottom:2px solid var(--acc);padding:6px 8px;position:sticky;top:46px;background:var(--bg)}
+td{border-bottom:1px solid #33424e;padding:5px 8px;vertical-align:middle}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+tr:hover td{background:#1e2c36}
+.badge{display:inline-block;border-radius:4px;padding:1px 9px;color:#0d1216;font-weight:600;font-size:13px;white-space:nowrap}
+.legend{display:flex;flex-wrap:wrap;gap:6px 22px;margin:10px 0 4px;font-size:14px}
+.legend i{display:inline-block;width:14px;height:14px;margin-right:6px;vertical-align:-2px;border-radius:2px}
+.bar{display:flex;height:34px;border-radius:4px;overflow:hidden;background:#33414c}
+.bar span{display:flex;align-items:center;justify-content:center;color:#0d1216;font-weight:700;font-size:14px}
+.site{display:grid;grid-template-columns:150px 1fr 90px;gap:16px;align-items:center;margin:14px 0}
+.site a{font:700 28px 'Barlow Condensed',Arial Narrow,sans-serif;text-transform:uppercase;text-decoration:none}
+.box{background:var(--panel);border-left:6px solid var(--acc);padding:12px 18px;margin:10px 0}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+.kv td:first-child{color:var(--dim);width:150px}
+.match{color:#4cd07d}.close{color:#ffc400}.differs{color:#ff6b6b}.only{color:#ff9f43}
+svg text{fill:var(--dim);font-size:11px}
+.note{font-size:13px;color:var(--dim)}
+</style></head><body>
+<header><b>SIH per site and line</b><a href="#/">Overview</a><span id="crumb"></span></header>
+<main id="app"></main>
+<script>
+var D = __DATA__;
+var COL = {connected:'#4aa3ff',typed:'#4cd07d',fed:'#b98cff',mixed:'#2cc4c4',test:'#ff9f43',
+  nodata:'#6b7b87',notconf:'#e5534b',lakeonly:'#3a4b58'};
+var ORDER = ['connected','typed','fed','mixed','test','nodata','notconf','lakeonly'];
+var app = document.getElementById('app');
+var crumb = document.getElementById('crumb');
+function fmt(n){ return n === null || n === undefined ? '' : Math.round(n).toLocaleString('en-GB'); }
+function badge(c){
+  return '<span class="badge" style="background:' + COL[c] + '">' + D.labels[c] + '</span>';
+}
+function legend(keys){
+  return '<div class="legend">' + keys.map(function(k){
+    return '<span><i style="background:' + COL[k] + '"></i>' + D.labels[k] + '</span>';
+  }).join('') + '</div>';
+}
+function linesOf(site){ return D.lines.filter(function(l){ return l.site === site; }); }
+function strip(l){
+  var w = 9, h = 14, out = '<svg width="' + (D.days.length * w) + '" height="' + (h + 6) + '">';
+  D.days.forEach(function(d, i){
+    var c = l.strip[i] ? COL[l.strip[i]] : '#2a3944';
+    out += '<rect x="' + (i * w) + '" y="0" width="' + (w - 1) + '" height="' + h + '" fill="' + c + '"><title>' + d + '</title></rect>';
+    if (l.liveDays[i]) {
+      out += '<rect x="' + (i * w) + '" y="' + (h + 2) + '" width="' + (w - 1) + '" height="3" fill="#eef2f3"/>';
+    }
+  });
+  return out + '</svg>';
+}
+function overview(){
+  crumb.innerHTML = '';
+  var h = '<h1>What SIH holds, per site</h1>';
+  h += '<p>One row per site. The bar splits its lines by how they get their data. Click a site for its lines. ' +
+    'Mira is left out (not in the lake yet). Period 1 Oct to 30 Nov 2026. This deck describes what exists; ' +
+    'it does not say yet whether the numbers are right.</p>' + legend(ORDER);
+  D.sites.forEach(function(s){
+    var ls = linesOf(s), cnt = {};
+    ls.forEach(function(l){ cnt[l.cls] = (cnt[l.cls] || 0) + 1; });
+    var bar = ORDER.filter(function(k){ return cnt[k]; }).map(function(k){
+      return '<span style="width:' + (100 * cnt[k] / ls.length) + '%;background:' + COL[k] + '">' + cnt[k] + '</span>';
+    }).join('');
+    h += '<div class="site"><a href="#/site/' + s + '">' + s + '</a><div class="bar">' + bar + '</div>' +
+      '<span class="dim">' + ls.length + ' lines</span></div>';
+  });
+  h += '<p class="note">Lines "not configured in SIH (lake only)" exist in the live fact but have no SIH asset. ' +
+    'Lines "not configured" have an asset whose configuration is not finished.</p>';
+  app.innerHTML = h;
+}
+function sitePage(s){
+  crumb.innerHTML = ' / <b>' + s + '</b>';
+  var ls = linesOf(s);
+  ls.sort(function(a, b){ return ORDER.indexOf(a.cls) - ORDER.indexOf(b.cls) || a.name.localeCompare(b.name); });
+  var h = '<h1>' + s + '</h1><p>Each cell is one production day, 1 Oct on the left, 30 Nov on the right. ' +
+    'Colour = what SIH holds that day and where it came from. The thin white line under a cell = the live fact has parts that day.</p>';
+  h += legend(['connected','typed','fed','mixed','test']);
+  h += '<table><tr><th>Line</th><th>Class</th><th>Good / Rejected / Product / Order</th><th>Live name</th>' +
+    '<th class="n">SIH days</th><th class="n">Live days</th><th>Days (1 Oct to 30 Nov)</th></tr>';
+  ls.forEach(function(l){
+    var nm = l.cls === 'lakeonly' ? l.name : '<a href="#/line/' + encodeURIComponent(l.site) + '/' + encodeURIComponent(l.name) + '">' + l.name + '</a>';
+    var live = l.live ? l.live + (l.map === 'predicted' ? ' <span class="note">(name predicted)</span>' : '') : '<span class="dim">none</span>';
+    h += '<tr><td>' + nm + '</td><td>' + badge(l.cls) + '</td><td class="dim">' + l.cfg.join(' / ').toLowerCase() +
+      '</td><td>' + live + '</td><td class="n">' + l.nSih + '</td><td class="n">' + l.nLive + '</td><td>' + strip(l) + '</td></tr>';
+  });
+  app.innerHTML = h + '</table>';
+}
+function chart(l){
+  var rows = l.rows, W = 1300, H = 190, m = 30;
+  var days = D.days, bw = (W - m) / days.length;
+  var mx = 1;
+  rows.forEach(function(r){ mx = Math.max(mx, r.sg || 0, r.lg || 0); });
+  var out = '<svg width="' + W + '" height="' + (H + 24) + '"><line x1="' + m + '" x2="' + W + '" y1="' + H + '" y2="' + H + '" stroke="#4b606f"/>';
+  var by = {};
+  rows.forEach(function(r){ by[r.d] = r; });
+  days.forEach(function(d, i){
+    var r = by[d];
+    if (!r) { return; }
+    var x = m + i * bw;
+    var hs = (r.sg || 0) / mx * (H - 10), hl = (r.lg || 0) / mx * (H - 10);
+    out += '<rect x="' + x + '" y="' + (H - hs) + '" width="' + (bw / 2 - 1) + '" height="' + hs + '" fill="#ffc400"><title>' + d + ' SIH ' + fmt(r.sg) + '</title></rect>';
+    out += '<rect x="' + (x + bw / 2) + '" y="' + (H - hl) + '" width="' + (bw / 2 - 1) + '" height="' + hl + '" fill="#9fb0bb"><title>' + d + ' live ' + fmt(r.lg) + '</title></rect>';
+  });
+  [0, 31, 60].forEach(function(i){
+    out += '<text x="' + (m + i * bw) + '" y="' + (H + 16) + '">' + days[i] + '</text>';
+  });
+  out += '<text x="2" y="12">' + fmt(mx) + '</text>';
+  return out + '</svg>';
+}
+function stClass(s){
+  if (s === 'match') { return 'match'; }
+  if (s && s.indexOf('close') === 0) { return 'close'; }
+  if (s === 'differs') { return 'differs'; }
+  return s ? 'only' : '';
+}
+function linePage(site, name){
+  var l = D.lines.filter(function(x){ return x.site === site && x.name === name; })[0];
+  crumb.innerHTML = ' / <a href="#/site/' + site + '">' + site + '</a> / <b>' + name + '</b>';
+  var h = '<h1>' + site + ' ' + name + '</h1><p>' + badge(l.cls) + '</p><div class="two"><div class="box"><table class="kv">' +
+    '<tr><td>Path in SIH</td><td>' + l.path + '</td></tr>' +
+    '<tr><td>Good parts</td><td>' + l.cfg[0].toLowerCase() + '</td></tr>' +
+    '<tr><td>Rejected</td><td>' + l.cfg[1].toLowerCase() + '</td></tr>' +
+    '<tr><td>Product / order</td><td>' + l.cfg[2].toLowerCase() + ' / ' + l.cfg[3].toLowerCase() + '</td></tr>' +
+    '<tr><td>Live line name</td><td>' + (l.live || 'none in the lake') + (l.map === 'predicted' ? ' <span class="note">(predicted from the name)</span>' : '') + '</td></tr>' +
+    '<tr><td>Days with SIH data</td><td>' + l.nSih + '</td></tr><tr><td>Days with live parts</td><td>' + l.nLive + '</td></tr></table></div>' +
+    '<div class="box"><b>Why this class (a prediction)</b><ul>' +
+    (l.ev.length ? l.ev.map(function(e){ return '<li>' + e + '</li>'; }).join('') : '<li>No shift entries with parts to judge.</li>') +
+    '</ul></div></div>';
+  h += '<h2>Days</h2>' + legend(['connected','typed','fed','mixed','test']) + strip(l);
+  if (l.rows.length) {
+    h += '<h2>Good Parts per day: SIH (yellow) against live (grey)</h2>' + chart(l);
+  }
+  h += '<h2>SIH against the live fact, day by day</h2>';
+  h += '<p class="note">Entries = sum of the shift entries typed or fed into SIH. SIH hourly = the same day built from the hourly KPIs. ' +
+    'Live = the rows of the lake fact for the same line and day. Status: within 1 % = match. Only days with any data are listed (' + l.rows.length + ').</p>';
+  if (!l.rows.length) {
+    app.innerHTML = h + '<p class="dim">Nothing to list for this line.</p>';
+    return;
+  }
+  h += '<table><tr><th>Day</th><th>Entries</th><th>Entry class</th><th class="n">Entry good</th>' +
+    '<th class="n">SIH hourly good</th><th class="n">Live good</th><th>Status</th>' +
+    '<th class="n">SIH Planned OpT</th><th class="n">Live Planned OpT</th>' +
+    '<th class="n">SIH OEE Time</th><th class="n">Live OEE Time</th></tr>';
+  l.rows.forEach(function(r){
+    h += '<tr><td>' + r.d + '</td><td>' + (r.n || '') + '</td><td>' + (r.ec ? badge(r.ec) : '') + '</td>' +
+      '<td class="n">' + (r.n ? fmt(r.eg) : '') + '</td><td class="n">' + fmt(r.sg) + '</td><td class="n">' + fmt(r.lg) + '</td>' +
+      '<td class="' + stClass(r.st) + '">' + (r.st || '') + '</td>' +
+      '<td class="n">' + fmt(r.sp) + '</td><td class="n">' + fmt(r.lp) + '</td>' +
+      '<td class="n">' + fmt(r.so) + '</td><td class="n">' + fmt(r.lo) + '</td></tr>';
+  });
+  app.innerHTML = h + '</table>';
+}
+function route(){
+  var p = location.hash.replace(/^#\/?/, '').split('/').map(decodeURIComponent);
+  window.scrollTo(0, 0);
+  if (p[0] === 'site' && p[1]) { sitePage(p[1]); }
+  else if (p[0] === 'line' && p[1] && p[2]) { linePage(p[1], p[2]); }
+  else { overview(); }
+}
+window.addEventListener('hashchange', route);
+route();
+</script></body></html>
