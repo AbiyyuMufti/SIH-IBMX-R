@@ -19,7 +19,7 @@ Plan OPT, Run Rates, Line Losses: per-day files per line plus three "combined" f
 ## What is in the lake
 | Path (under `eu_report/`) | Content | Script |
 |---|---|---|
-| `pbi_report/source/{plan_opt,run_rates,line_losses}/site=Mira/` | as-is source: Mira's own columns, minutes, ISO dates, `SiteName` first, blank rows dropped, nothing de-duplicated (Run Rates equal rows are different hours). Month files 2026-01 to 11, day file 2026-12-01 | `python -I scripts/mira-normalize.py "<POWERBI folder>" <new out folder>` |
+| `pbi_report/source/{plan_opt,run_rates,line_losses}/site=Mira/` | as-is source: Mira's own columns, minutes, ISO dates, `SiteName` first, blank rows dropped, nothing de-duplicated (Run Rates equal rows are different hours). Month files 2026-01 to 11, day files 2026-12-01 and 02 (refreshed 2026-12-03) | `python -I scripts/mira-normalize.py "<POWERBI folder>" <new out folder>` |
 | `reference/machine_names/site=Mira/`, `reference/shift_naming/site=Mira/` | 15 lines, shifts 1 to 3 | same script |
 | `report/EU_OEE_Fact/site=Mira/EU_OEE_Fact_2026-01..12.parquet` | 80,986 rows (Plan 6,413, Time Utilisation 2,591, Loss 65,959, Run Rate 4,844), 65 columns | `node scripts/mira-convert.js src=<normalize folder> out=<new folder>`, then `python -I scripts/helper-chartres-write-parquet.py <out>` |
 Glidepath and Format List of Mira were already in the lake. Helper `node scripts/lake-ls.mjs <folder>/` lists a lake folder (read only).
