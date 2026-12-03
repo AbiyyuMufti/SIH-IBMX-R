@@ -4,7 +4,7 @@
 // will run (scripts/vfc/t1-read-rows.js, t2-plan-time.js, t3-loss-rows.js and
 // e2-fact-rows.js), so history and live follow one rule set.
 // Usage: node scripts/tuzla-convert.js out=downloads/tuzla-convert/<new folder>
-//          [file=<workbook>] [lines=<Machine_Names_EU.csv>] [before=YYYY-MM-DD]
+//          [file=<workbook>] [before=YYYY-MM-DD]
 // then:  python -I scripts/helper-chartres-write-parquet.py <out>
 // Writes local files only (stage JSON, reference CSVs, checks); nothing is uploaded.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -24,7 +24,6 @@ const args = Object.fromEntries(
 );
 const SITE = 'Tuzla';
 const FILE = args.file ?? 'downloads/05 SITE Tuzla/OEE/2026_OEE_KPI.xlsx';
-const LINES = args.lines ?? 'parquet/daily_refresh/lake/eu_report/report/Dim/Machine_Names_EU.csv';
 // before=YYYY-MM-DD: leave out this day and later (the live tab writes them as day files).
 const BEFORE = args.before ?? '9999-12-31';
 const OUT = args.out;
@@ -259,12 +258,10 @@ for (const [table, byMonth] of Object.entries(out)) {
 
 // ---- EU_OEE_Fact month files through e2-fact-rows.js ----
 const factColumns = euOeeFactSchema.map(([n]) => `  '${n}'`).join(',\n');
-const lineList = [
-  ...parseCsv(readFileSync(LINES, 'utf8')).filter((r) => r.SiteName !== SITE),
-  ...dimRows.map((r) => Object.fromEntries(
-    ['SiteName', 'MachineName', 'Unique Machine Name', 'Dept', 'Area', 'Product Type'].map((c, i) => [c, r[i]]),
-  )),
-];
+// Only the Tuzla lines: e2-fact-rows looks up each row's own line.
+const lineList = dimRows.map((r) => Object.fromEntries(
+  ['SiteName', 'MachineName', 'Unique Machine Name', 'Dept', 'Area', 'Product Type'].map((c, i) => [c, r[i]]),
+));
 const factMonths = [...new Set(Object.values(out).flatMap((t) => Object.keys(t)))].sort();
 let factRows = 0;
 for (const month of factMonths) {

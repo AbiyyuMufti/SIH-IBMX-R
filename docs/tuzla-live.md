@@ -12,7 +12,7 @@
 node scripts/tuzla-convert.js out=downloads/tuzla-convert/<new folder> [before=YYYY-MM-DD]
 python -I scripts/helper-chartres-write-parquet.py downloads/tuzla-convert/<same folder>
 ```
-`before=` leaves out that day and later (the live tab's first day, see 3.4). Defaults: workbook `downloads/05 SITE Tuzla/OEE/2026_OEE_KPI.xlsx`, line list `parquet/daily_refresh/lake/eu_report/report/Dim/Machine_Names_EU.csv` (`lines=`).
+`before=` leaves out that day and later (the live tab's first day, see 3.4). Default workbook: `downloads/05 SITE Tuzla/OEE/2026_OEE_KPI.xlsx`. The fact's line list comes from the converter's own Tuzla lines.
 
 | Output in the run folder | Content |
 |---|---|
