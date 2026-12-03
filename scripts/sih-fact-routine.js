@@ -1,6 +1,6 @@
 // Daily routine: SIH -> candidate EU_OEE_Fact in the data lake.
-// Runs on this PC (Windows task, scripts/sih-fact-routine-task.ps1): at
-// logon and at 07:00, at most one successful run per day.
+// Runs on this PC (Windows task, scripts/sih-fact-routine-task.ps1): daily
+// at 13:00 PC time, at most one successful run per day.
 //   1. sih-extract.js setup, coverage, extract, lake  (read only, new folder)
 //   2. sih-manual-inputs.js                            (read only)
 //   3. sih-compare.py, sih-fact-build.py, sih-fact-check.py (local)

@@ -4,7 +4,7 @@
 |---|---|
 | **What** | The `EU_OEE_Fact` rows built from Insights Hub (SIH) alone, for every EU line that has data in SIH, written next to the live fact so a second Tableau workbook can read them and SIH can be compared with the live report |
 | **Writes** | `eu_report/candidate/sih/EU_OEE_Fact/site=<Site>/EU_OEE_Fact_<YYYY-MM-DD>_<plan\|tu\|loss\|rr>_sih.parquet` (same 65 columns and parquet types as the live day files; a rerun of a day replaces the file). Helpers: `eu_report/candidate/sih/SIH_vs_Live_Day/SIH_vs_Live_Day_<day>.parquet` and `eu_report/candidate/sih/SIH_Line_Quality/SIH_Line_Quality.csv` |
-| **Runs** | On this PC, not in the VFC (rules still change often). Windows task `SIH fact candidate`: at logon (+5 min) and daily 07:00, one successful run per day. Register once: `powershell -ExecutionPolicy Bypass -File scripts\sih-fact-routine-task.ps1` |
+| **Runs** | On this PC, not in the VFC (rules still change often). Windows task `SIH fact candidate`: daily 13:00 PC time (UTC+7 = 06:00 UK winter, 07:00 UK summer), needs a logged-on user, one successful run per day. Do not click in its window (a selection pauses the run). Register once: `powershell -ExecutionPolicy Bypass -File scripts\sih-fact-routine-task.ps1` |
 | **Window** | The last 30 production days up to yesterday, every run: fed lines get their shift entries weeks after the shift |
 | **Calls** | Read only (GET, token, `evaluateKPIs`). The only write is the upload to `eu_report/candidate/sih` (user's standing OK, 2026-12-02); never to `eu_report/report` |
 | **Status** | Built 2026-12-02. Backfill 1 Oct - 30 Nov uploaded from `samples/sih-extract`; first routine run 2026-12-02 |
