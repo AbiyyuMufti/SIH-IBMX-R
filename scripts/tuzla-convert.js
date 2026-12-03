@@ -23,7 +23,7 @@ const args = Object.fromEntries(
   process.argv.slice(2).filter((a) => a.includes('=')).map((a) => a.split(/=(.*)/s).slice(0, 2)),
 );
 const SITE = 'Tuzla';
-const FILE = args.file ?? 'downloads/05 SITE Tuzla/2026_OEE_KPI.xlsx';
+const FILE = args.file ?? 'downloads/05 SITE Tuzla/OEE/2026_OEE_KPI.xlsx';
 const LINES = args.lines ?? 'parquet/daily_refresh/lake/eu_report/report/Dim/Machine_Names_EU.csv';
 // before=YYYY-MM-DD: leave out this day and later (the live tab writes them as day files).
 const BEFORE = args.before ?? '9999-12-31';
