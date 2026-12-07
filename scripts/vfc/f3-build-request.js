@@ -1,6 +1,6 @@
 // Builds the Provideam report call of one task (read-style POST).
 // In: msg.payload = the body file {body, keepTypes}, msg.task. Out: the
-// HTTP request for the task's day (msg.method, url, headers, payload).
+// HTTP request of the task's day or month (msg.method, url, headers).
 // Provideam answers HTTP 500 to a body with more than 18 functions.
 var PATHS = {
   plan_opt: '/api/v1/Report/ObjectByPeriod',
@@ -33,12 +33,23 @@ if (!file.body) {
   return null;
 }
 
+// A month task (YYYY-MM) asks the month (pdMonth [M,YYYY]: 06:00 on the
+// 1st to 05:00 on the 1st of the next month), a day task the day.
+var period = msg.task.day;
+var param = {
+  pdDay: ['[' + period + 'T00:00:00]']
+};
+if (/^\d{4}-\d{2}$/.test(period)) {
+  var monthText = '[' + Number(period.slice(5, 7)) + ',';
+  monthText += period.slice(0, 4) + ']';
+  param = {
+    pdMonth: [monthText]
+  };
+}
 var body = file.body;
 body.periods = [
   {
-    periodParam: {
-      pdDay: ['[' + msg.task.day + 'T00:00:00]']
-    }
+    periodParam: param
   }
 ];
 msg.task.keepTypes = file.keepTypes || null;

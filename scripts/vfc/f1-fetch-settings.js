@@ -1,7 +1,7 @@
-// FETCH SETTINGS of the Provideam fetch: sites, days, dry run.
-// In: the daily clock (no payload) or the backfill {start, end} (production
-// days YYYY-MM-DD, optional sites). Out: msg.payload = one task
-// {site, type, day} per site, report type and day (a split follows).
+// FETCH SETTINGS of the Provideam fetch: sites, months, dry run.
+// In: the clock (no payload; the site comes from the UTC hour) or a backfill
+// {from, to} months YYYY-MM, or {start, end} days (their months), optional
+// sites. Out: msg.payload = one task {site, type, day} per site, type, month.
 
 // Sites to fetch. A site also needs reportSource 'provideam' in 1.1 CONFIG
 // and its report bodies in <root>/reference/provideam_reports/site=<Site>/.
@@ -10,14 +10,21 @@ var SITES = [
   'Nottingham',
   'Weinheim'
 ];
-// The clock run fetches this many production days before today, again
-// every day, so late corrections in Provideam reach the report.
-var DAYS_BACK = 3;
-// The first day of the day files. The days before are month files that
-// this tab never touches.
-var FIRST_DAY = '2026-11-01';
-// Longest backfill in days.
-var MAX_DAYS = 14;
+// The clock runs at these UTC hours, one site per run (8 calls, about a
+// minute: a run of 84 calls stalled in the VFC, docs/provideam-fetch.md).
+var SITE_HOURS = {
+  '7': 'Hull',
+  '8': 'Nottingham',
+  '9': 'Weinheim'
+};
+// Every clock run fetches the previous and the current month again, so late
+// corrections in Provideam reach the report. One call per site, type, month.
+var MONTHS_BACK = 1;
+// The first month of the month files of this tab. The months before were
+// built once and are never touched here.
+var FIRST_MONTH = '2026-11';
+// Longest backfill in months.
+var MAX_MONTHS = 2;
 // true: fetch and convert only, write no file and start no build.
 var DRY_RUN = true;
 var TYPES = [
@@ -40,14 +47,19 @@ function fail(text) {
   return null;
 }
 
-// Days from the first to the last one, both YYYY-MM-DD.
-function dayList(from, to) {
+// Months from the first to the last one, both YYYY-MM.
+function monthList(from, to) {
   var out = [];
-  var t = Date.parse(from + 'T00:00:00Z');
-  var last = Date.parse(to + 'T00:00:00Z');
-  while (t <= last) {
-    out.push(new Date(t).toISOString().slice(0, 10));
-    t += 86400000;
+  var year = Number(from.slice(0, 4));
+  var month = Number(from.slice(5, 7));
+  var last = Number(to.slice(0, 4)) * 12 + Number(to.slice(5, 7));
+  while (year * 12 + month <= last) {
+    out.push(year + '-' + (month < 10 ? '0' + month : month));
+    month++;
+    if (month > 12) {
+      month = 1;
+      year++;
+    }
   }
   return out;
 }
@@ -62,45 +74,60 @@ if (!api.baseUrl || !api.apiKey || /^PUT_/.test(api.apiKey)) {
 }
 
 var p = msg.payload && typeof msg.payload === 'object' ? msg.payload : {};
-var backfill = !!(p.start && p.end);
+var isMonth = /^\d{4}-\d{2}$/;
+var isDay = /^\d{4}-\d{2}-\d{2}$/;
+var backfill = !!((p.from && p.to) || (p.start && p.end));
 var sites = Array.isArray(p.sites) ? p.sites : SITES;
+var months;
+if (backfill) {
+  var from = p.from || String(p.start).slice(0, 7);
+  var to = p.to || String(p.end).slice(0, 7);
+  var dayOk = !p.start || (isDay.test(p.start) && isDay.test(p.end));
+  if (!isMonth.test(from) || !isMonth.test(to) || from > to || !dayOk) {
+    return fail('give from and to months YYYY-MM (or start and end days)');
+  }
+  if (from < FIRST_MONTH) {
+    return fail('months before ' + FIRST_MONTH + ' are not fetched here');
+  }
+  months = monthList(from, to);
+  if (months.length > MAX_MONTHS) {
+    return fail('a backfill takes ' + MAX_MONTHS + ' months at most');
+  }
+} else {
+  var now = new Date();
+  var site = SITE_HOURS[String(now.getUTCHours())];
+  if (!Array.isArray(p.sites)) {
+    if (!site) {
+      return fail('no site for ' + now.getUTCHours() + ':00 UTC (SITE_HOURS)');
+    }
+    sites = [site];
+  }
+  var first = new Date(Date.UTC(
+    now.getUTCFullYear(),
+    now.getUTCMonth() - MONTHS_BACK,
+    1
+  ));
+  months = monthList(
+    first.toISOString().slice(0, 7),
+    now.toISOString().slice(0, 7)
+  ).filter(function (month) {
+    return month >= FIRST_MONTH;
+  });
+}
 var notProvideam = sites.filter(function (name) {
-  var site = shared.sites.filter(function (s) {
+  var found = shared.sites.filter(function (s) {
     return s.name === name;
   })[0];
-  return !site || site.reportSource !== 'provideam';
+  return !found || found.reportSource !== 'provideam';
 });
 if (notProvideam.length) {
   return fail('not a Provideam site in 1.1 CONFIG: ' + notProvideam.join(', '));
 }
-
-var days;
-if (backfill) {
-  var isDay = /^\d{4}-\d{2}-\d{2}$/;
-  if (!isDay.test(p.start) || !isDay.test(p.end) || p.start > p.end) {
-    return fail('start and end must be days YYYY-MM-DD, start not after end');
-  }
-  if (p.start < FIRST_DAY) {
-    return fail('days before ' + FIRST_DAY + ' are month files: not fetched');
-  }
-  days = dayList(p.start, p.end);
-  if (days.length > MAX_DAYS) {
-    return fail('a backfill takes ' + MAX_DAYS + ' days at most');
-  }
-} else {
-  var today = Date.parse(new Date().toISOString().slice(0, 10) + 'T00:00:00Z');
-  days = dayList(
-    new Date(today - DAYS_BACK * 86400000).toISOString().slice(0, 10),
-    new Date(today - 86400000).toISOString().slice(0, 10)
-  ).filter(function (day) {
-    return day >= FIRST_DAY;
-  });
-}
-if (!days.length) {
+if (!months.length) {
   node.status({
     fill: 'grey',
     shape: 'ring',
-    text: 'no day on or after ' + FIRST_DAY
+    text: 'no month from ' + FIRST_MONTH
   });
   return null;
 }
@@ -111,15 +138,16 @@ cfg.bodyFolder = shared.root + '/' + IN_BODIES;
 cfg.sourceFolder = shared.root + '/' + OUT_SOURCE;
 flow.set('cfg', cfg);
 
-// One task per day, site and type, the days in order.
+// One task per month, site and type. The month goes in the field day: the
+// file name, the call period and the build job follow from its form.
 var tasks = [];
-days.forEach(function (day) {
-  sites.forEach(function (site) {
+months.forEach(function (month) {
+  sites.forEach(function (name) {
     TYPES.forEach(function (type) {
       tasks.push({
-        site: site,
+        site: name,
         type: type,
-        day: day
+        day: month
       });
     });
   });
@@ -128,7 +156,7 @@ var runId = new Date().toISOString();
 flow.set('fetchRun', {
   id: runId,
   sites: sites,
-  days: days,
+  days: months,
   expected: tasks.length,
   done: 0
 });
@@ -141,7 +169,7 @@ glob.set('runStatus_' + FLOW, {
   lastBeatAt: runId,
   job: {
     sites: sites.join(', '),
-    days: days[0] + ' to ' + days[days.length - 1]
+    days: months[0] + ' to ' + months[months.length - 1]
   },
   lastLog: ''
 });

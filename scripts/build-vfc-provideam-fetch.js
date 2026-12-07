@@ -1,4 +1,4 @@
-// Builds flows/vfc-provideam-fetch.json, the VFC tab "Provideam fetch": it
+// Builds flows/eu_report/vfc-provideam-fetch.json, the VFC tab "Provideam fetch": it
 // calls the Provideam report API for every site, report type and production
 // day, writes the source CSV files of the day (the text the SharePoint
 // exports had) to <root>/pbi_report/source, then sends one job {sites, days}
@@ -28,7 +28,7 @@ function buildFlow() {
   const stage1 = b.nextStage();
   comment(
     `[${stage1}] TRIGGERS & FETCH SETTINGS`,
-    `STAGE ${stage1} - TRIGGERS AND FETCH SETTINGS. The clock runs every day at 07:00 UTC and fetches the last 3 production days (DAYS_BACK in 1.1, again every day so late corrections arrive). Backfill: edit the inject payload {"start":"YYYY-MM-DD","end":"YYYY-MM-DD"} (production days, optional "sites") and click it; the Run monitor sends the same through the link in BACKFILL. 1.1 is the only node to edit: sites, days, dry run (true by default: nothing is written and no build starts). The API key is in 1.1 CONFIG of the Config tab. 1.1 sends one task per day, site and report type (plan OPT, run rates, line losses, loss correction).`,
+    `STAGE ${stage1} - TRIGGERS AND FETCH SETTINGS. The clock runs every day at 07:00, 08:00 and 09:00 UTC, one site per run (SITE_HOURS in 1.1: Hull, Nottingham, Weinheim), and fetches the previous and the current month again (late corrections arrive the next morning). Backfill: edit the inject payload {"from":"YYYY-MM","to":"YYYY-MM"} (months from 2026-11, 2 at most, optional "sites") and click it; the Run monitor sends {"start","end"} days through the link in BACKFILL, which ask their months. 1.1 is the only node to edit: sites, hours, months, dry run (true by default: nothing is written and no build starts). The API key is in 1.1 CONFIG of the Config tab. 1.1 sends one task per month, site and report type (plan OPT, run rates, line losses, loss correction).`,
     r
   );
   const inject = (name, dy, extra) => add({
@@ -38,11 +38,11 @@ function buildFlow() {
     showNextExecution: false, powerMode: false, x: col(0),
     y: rowY(r) + dy, wires: [[id('settings')]], ...extra
   });
-  inject('Every day 07:00 UTC', -40, {
-    payload: '', payloadType: 'date', crontab: '0 7 * * *'
+  inject('Every day 07, 08, 09 UTC', -40, {
+    payload: '', payloadType: 'date', crontab: '0 7-9 * * *'
   });
   inject('Backfill (edit payload)', 40, {
-    payload: '{"start":"2026-11-01","end":"2026-11-02"}',
+    payload: '{"from":"2026-11","to":"2026-11"}',
     payloadType: 'json', crontab: ''
   });
   add({
@@ -115,10 +115,10 @@ const { errors, warnings, stats } = validateFlow(nodes);
 if (errors.length) {
   throw new Error(`flow check failed for ${FILE}:\n  ${errors.join('\n  ')}`);
 }
-writeFileSync(new URL(`../flows/${FILE}`, import.meta.url),
+writeFileSync(new URL(`../flows/eu_report/${FILE}`, import.meta.url),
   JSON.stringify(nodes, null, 2) + '\n');
 console.log(
-  `written flows/${FILE}: ${stats.nodes} nodes, ${stats.linkIn} link in / ` +
+  `written flows/eu_report/${FILE}: ${stats.nodes} nodes, ${stats.linkIn} link in / ` +
     `${stats.linkOut} link out, longest line ${stats.longestLine}`
 );
 warnings.forEach((w) => console.log(`warn: ${w}`));

@@ -1,7 +1,7 @@
 // Checks the run and builds the job of the two PBI report build tabs.
 // In: msg.payload = the task results {site, type, day, ok, rows} (join).
-// Out 1: the job {sites, days} (to a wait, then the BACKFILL links of the
-// build tabs), not in dry run. Out 2: the summary log line.
+// Out 1: the job {sites, from, to} or {sites, days} (to a wait, then the
+// BACKFILL links of the build tabs), not in dry run. Out 2: the log line.
 var TYPES = 4;
 var cfg = flow.get('cfg') || {};
 var run = flow.get('fetchRun') || {};
@@ -35,14 +35,24 @@ if (cfg.dryRun) {
   line += ' (dry run: no build)';
 }
 
+// Month keys (YYYY-MM) go to the build tabs as {from, to}, days as days.
 var job = null;
 if (days.length && !cfg.dryRun) {
+  var payload = {
+    sites: run.sites,
+    days: days
+  };
+  if (/^\d{4}-\d{2}$/.test(days[0])) {
+    var sorted = days.slice().sort();
+    payload = {
+      sites: run.sites,
+      from: sorted[0],
+      to: sorted[sorted.length - 1]
+    };
+  }
   job = {
     topic: 'provideam fetch',
-    payload: {
-      sites: run.sites,
-      days: days
-    }
+    payload: payload
   };
 }
 node.status({

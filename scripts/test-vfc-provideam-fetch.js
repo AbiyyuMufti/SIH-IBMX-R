@@ -100,11 +100,12 @@ const ANSWERS = {
   }
 };
 
-function fakeProvideam(fail = () => false) {
+function fakeProvideam(fail = () => false, empty = () => false) {
   return async (url, init) => {
     const u = new URL(url);
     const body = JSON.parse(init.body);
-    const day = body.periods[0].periodParam.pdDay[0];
+    const pp = body.periods[0].periodParam;
+    const day = pp.pdDay ? pp.pdDay[0] : pp.pdMonth[0];
     const answer = (status, value) => ({
       status,
       text: async () => (value === undefined ? '' : JSON.stringify(value))
@@ -115,6 +116,9 @@ function fakeProvideam(fail = () => false) {
     }
     if (fail(u.pathname, day)) {
       return answer(500);
+    }
+    if (empty(u.pathname, day)) {
+      return answer(200, { processedData: [], processedLossData: [] });
     }
     if (u.pathname === '/api/v1/report/objectmodelog') {
       return answer(200, ANSWERS.modeLog);
@@ -133,16 +137,16 @@ async function run(payload, options = {}) {
   const stats = await runFlow(flowWithJobDebug(), {
     startDay: '2026-11-01', startPayload: payload, write: options.write === true,
     configNodes: config, platform: 'xcelerator', lake, clientId: 'x', clientSecret: 'y',
-    fetchImpl: fakeProvideam(options.fail)
+    fetchImpl: fakeProvideam(options.fail, options.empty)
   });
-  const jobs = stats.logs.filter((l) => l && typeof l === 'object' && Array.isArray(l.days));
+  const jobs = stats.logs.filter((l) => l && typeof l === 'object' && (Array.isArray(l.days) || l.from));
   const lines = stats.logs.filter((l) => typeof l === 'string');
   return { stats, lake, jobs, lines };
 }
 
 // 1. Dry run (the default): calls and converts, writes nothing, no build.
 {
-  const r = await run({ start: '2026-11-01', end: '2026-11-01' });
+  const r = await run({ from: '2026-11', to: '2026-11' });
   check(r.stats.requests.length === 12, 'dry run: 3 sites x 4 types = 12 calls');
   check(r.stats.written.filter((p) => p.startsWith(SOURCE)).length === 0,
     'dry run: no source file written');
@@ -150,21 +154,22 @@ async function run(payload, options = {}) {
   check(r.lines.some((l) => /dry run: no build/.test(l)), 'dry run: the log says so');
 }
 
-// 2. Written run: one file per site, type and day, the export text, one job.
+// 2. Written run: one file per site, type and month, the export text, one
+// job. A backfill of days ({start, end}, the Run monitor) asks their month.
 {
-  const r = await run({ start: '2026-11-01', end: '2026-11-01' }, { write: true });
+  const r = await run({ start: '2026-11-01', end: '2026-11-03' }, { write: true });
   const paths = [...r.lake.keys()].filter((p) => p.startsWith(SOURCE)).sort();
-  check(paths.length === 12 && paths.includes(`${SOURCE}/plan_opt/site=Hull/plan_opt_2026-11-01.csv`),
-    'write: 12 day files <type>/site=<Site>/<type>_<day>.csv');
+  check(paths.length === 12 && paths.includes(`${SOURCE}/plan_opt/site=Hull/plan_opt_2026-11.csv`),
+    'write: 12 month files <type>/site=<Site>/<type>_<YYYY-MM>.csv');
   const urls = [...new Set(r.stats.requests.map((q) => new URL(q.url).pathname))].sort();
   check(JSON.stringify(urls) === JSON.stringify([
     '/api/v1/Report/ObjectByPeriod',
     '/api/v1/report/objectmodelog',
     '/api/v1/report/periodbyobjectandloss'
   ]), 'write: the three Provideam report paths');
-  check(r.stats.requests.every((q) => JSON.parse(q.body).periods[0].periodParam.pdDay[0] ===
-    '[2026-11-01T00:00:00]'), 'write: every call asks for the day as pdDay');
-  const file = (type) => r.lake.get(`${SOURCE}/${type}/site=Hull/${type}_2026-11-01.csv`);
+  check(r.stats.requests.every((q) => JSON.stringify(JSON.parse(q.body).periods[0].periodParam) ===
+    '{"pdMonth":["[11,2026]"]}'), 'write: every call asks for the month as pdMonth [11,2026]');
+  const file = (type) => r.lake.get(`${SOURCE}/${type}/site=Hull/${type}_2026-11.csv`);
   check(file('plan_opt') ===
     'SiteName,YYYY-MM-DD,AreaName,MachineName,ShiftName,ShiftStartTime,PartName,Good Parts,' +
     'Defect Parts,Target,Capacity,OEE,Total Time,Planned OpT,OEE Time,Downtime Units\n' +
@@ -187,24 +192,52 @@ async function run(payload, options = {}) {
     'Hull,2026-11-01,M1,Unplanned Loss,Adjustment,Labeller,00:07:00,1613.33\n',
   'correction: only the keepTypes groups, US date turned to YYYY-MM-DD');
   check(r.jobs.length === 1 && JSON.stringify(r.jobs[0]) ===
-    JSON.stringify({ sites: ['Hull', 'Nottingham', 'Weinheim'], days: ['2026-11-01'] }),
-  'write: one job {sites, days} for the build tabs');
+    JSON.stringify({ sites: ['Hull', 'Nottingham', 'Weinheim'], from: '2026-11', to: '2026-11' }),
+  'write: one month job {sites, from, to} for the build tabs');
   check(!JSON.stringify([...r.lake.values(), ...r.stats.logs]).includes(KEY),
     'the API key is in no file and no log line');
   check(r.stats.errors.length === 0, 'write: no node error');
 }
 
-// 3. A failed call: the day of that site is not complete, the other site
-// builds it; the log says FAILED.
+// 3. A failed call: the month of that site is not complete, the other sites
+// build it; the log says FAILED and no file of that call is written.
 {
-  const r = await run({ start: '2026-11-01', end: '2026-11-02' }, {
+  const r = await run({ from: '2026-11', to: '2026-12' }, {
     write: true,
-    fail: (path, day) => path === '/api/v1/report/objectmodelog' && day === '[2026-11-02T00:00:00]'
+    fail: (path, day) => path === '/api/v1/report/objectmodelog' && day === '[12,2026]'
   });
-  check(r.jobs.length === 1 && JSON.stringify(r.jobs[0].days) === JSON.stringify(['2026-11-01']),
-    'failed calls: only the day with every type of a site goes to the build');
-  check(r.lines.some((l) => /2026-11-02 \[fetch\] Hull line_losses: FAILED Provideam HTTP 500/.test(l)),
-    'failed calls: the log names day, site, type and status');
+  check(r.jobs.length === 1 && r.jobs[0].from === '2026-11' && r.jobs[0].to === '2026-11',
+    'failed calls: only the month with every type of a site goes to the build');
+  check(r.lines.some((l) => /2026-12 \[fetch\] Hull line_losses: FAILED Provideam HTTP 500/.test(l)),
+    'failed calls: the log names month, site, type and status');
+  check(!r.lake.has(`${SOURCE}/line_losses/site=Hull/line_losses_2026-12.csv`),
+    'failed calls: no file for the failed call');
+}
+
+// 3b. An empty answer never replaces a month file.
+{
+  const lake = lakeWithBodies(['Hull']);
+  lake.set(`${SOURCE}/plan_opt/site=Hull/plan_opt_2026-11.csv`, 'OLD');
+  const r = await run({ from: '2026-11', to: '2026-11', sites: ['Hull'] }, {
+    write: true, lake, empty: (path) => path === '/api/v1/Report/ObjectByPeriod'
+  });
+  check(r.lake.get(`${SOURCE}/plan_opt/site=Hull/plan_opt_2026-11.csv`) === 'OLD',
+    'empty answer: the old month file stays');
+  check(r.lines.some((l) => /Hull plan_opt: 0 rows, empty: no file written/.test(l)),
+    'empty answer: the log says so');
+}
+
+// 3c. The clock run asks the previous and the current month (8 calls a site).
+{
+  const r = await run({ sites: ['Hull'] });
+  const now = new Date();
+  const cur = now.toISOString().slice(0, 7);
+  const prev = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 1)).toISOString().slice(0, 7);
+  const asked = [...new Set(r.stats.requests.map((q) => JSON.parse(q.body).periods[0].periodParam.pdMonth[0]))].sort();
+  const want = [prev, cur].filter((m) => m >= '2026-11')
+    .map((m) => `[${Number(m.slice(5, 7))},${m.slice(0, 4)}]`).sort();
+  check(r.stats.requests.length === want.length * 4 && JSON.stringify(asked) === JSON.stringify(want),
+    'clock run: previous and current month, 4 calls each');
 }
 
 // 4. A missing body file: the task is lost, the run still ends (join
@@ -212,7 +245,7 @@ async function run(payload, options = {}) {
 {
   const lake = lakeWithBodies(['Hull']);
   lake.delete(`${BODIES}/site=Hull/run_rates.json`);
-  const r = await run({ start: '2026-11-01', end: '2026-11-01', sites: ['Hull'] },
+  const r = await run({ from: '2026-11', to: '2026-11', sites: ['Hull'] },
     { write: true, lake });
   check(r.jobs.length === 0 && r.lines.some((l) => /3 of 4 calls back, FAILED 0 calls, 1 lost/.test(l)),
     'missing body file: no build, the log counts the lost call');
@@ -220,9 +253,12 @@ async function run(payload, options = {}) {
 
 // 5. Settings refuse what they cannot do.
 {
-  const before = await run({ start: '2026-10-31', end: '2026-11-01' });
-  check(before.stats.requests.length === 0 && before.stats.errors.some((e) => /month files/.test(e)),
-    'a day before FIRST_DAY is refused (October is month files)');
+  const before = await run({ from: '2026-10', to: '2026-11' });
+  check(before.stats.requests.length === 0 && before.stats.errors.some((e) => /not fetched here/.test(e)),
+    'a month before FIRST_MONTH is refused (October and before were built once)');
+  const long = await run({ from: '2026-11', to: '2027-01' });
+  check(long.stats.requests.length === 0 && long.stats.errors.some((e) => /2 months at most/.test(e)),
+    'a backfill of more than MAX_MONTHS is refused');
   const noKey = await runFlow(flowWithJobDebug(), {
     startDay: '2026-11-01', startPayload: { start: '2026-11-01', end: '2026-11-01' },
     configNodes: read('vfc-config.json'), platform: 'xcelerator', lake: new Map(),

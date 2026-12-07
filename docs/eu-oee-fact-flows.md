@@ -5,7 +5,7 @@
 | **What** | The build tabs keep writing the old report tables exactly as before, and now also send the same rows to a new tab `EU OEE Fact write`. That tab maps them to the 65 columns of `EU_OEE_Fact` and writes one file per site, day and record type |
 | **Writes** | `<root>/report/EU_OEE_Fact/site=<Site>/EU_OEE_Fact_<YYYY-MM-DD>_<plan\|tu\|loss\|rr>_provideam.parquet`; Chartres `..._<YYYY-MM-DD>_<LINE>_<plan\|tu\|loss>_excel.parquet`. A rerun of the day replaces the file. The history stays in the month files `EU_OEE_Fact_<YYYY-MM>.parquet` |
 | **Tabs** | new [vfc-eu-oee-fact.json](../flows/eu_report/vfc-eu-oee-fact.json) (34 nodes); changed [vfc-pbi-report.json](../flows/eu_report/vfc-pbi-report.json) (190), [vfc-pbi-report-2.json](../flows/eu_report/vfc-pbi-report-2.json) (174), [vfc-chartres-live.json](../flows/eu_report/vfc-chartres-live.json) (121) |
-| **Switches** | node `1.1 FACT SETTINGS (edit here)`: `DRY_RUN` (default `true`), `MONTH_JOBS` (`false`: a month job writes no fact file), `FIRST_DAY` (`2026-11-10`: no fact file before the cutover day) |
+| **Switches** | node `1.1 FACT SETTINGS (edit here)`: `DRY_RUN` (default `true`), `FIRST_MONTH_JOB` (`2026-11`: a month job writes a fact month file from this month on), `FIRST_DAY` (`2026-11-10`: no fact file before the cutover day) |
 | **Status** | Built and proven offline 2026-11-13 (below). Not imported in the VFC yet. Test guide: the interactive page "EU OEE Fact VFC test" (link in `NOTES.md`) |
 | **Builders** | `node scripts/build-vfc-eu-oee-fact.js`, `build-vfc-pbi-report-flow.js`, `build-vfc-pbi-report-2-flow.js`, `build-vfc-chartres-live.js` (they write to `flows/eu_report/`) |
 

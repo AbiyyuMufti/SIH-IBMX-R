@@ -217,7 +217,11 @@ if (msg.statusCode !== 200 || !rows) {
   var path = cfg.sourceFolder + '/' + task.type + '/site=' + site + '/';
   path += task.type + '_' + task.day + '.csv';
   line = where + ': ' + result.rows + ' rows';
-  if (cfg.dryRun) {
+  if (!result.rows) {
+    // An empty answer never replaces a file (an API hiccup must not wipe
+    // a month); the build then uses the file that is there.
+    line += ', empty: no file written';
+  } else if (cfg.dryRun) {
     line += ', dry run (not written)';
   } else {
     line += ' to ' + path;

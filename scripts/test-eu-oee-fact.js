@@ -75,7 +75,7 @@ const empty = run('e2-fact-rows.js', {
 }, {}, fix);
 check(empty[0].failed.length === 1, 'Fact: an empty line list fails the item (nothing written)');
 
-// ---- e1-fact-settings.js: month jobs are refused, day jobs go on ----
+// ---- e1-fact-settings.js: month jobs before FIRST_MONTH_JOB are refused ----
 const glob = { get: () => ({ root: 'eu_report' }) };
 const settings = (month) => {
   const flow = { get: () => undefined, set: () => {} };
@@ -86,7 +86,12 @@ const settings = (month) => {
 const monthJob = settings('2026-10');
 const dayJob = settings('2026-11-10');
 check(monthJob[0] === null && /SKIPPED/.test(monthJob[1].payload),
-  'Settings: a month job writes no fact file (the month files hold it)');
+  'Settings: a month job before 2026-11 writes no fact file (history files hold it)');
+check(settings('2026-11')[0] !== null && settings('2026-12')[0] !== null,
+  'Settings: a month job from 2026-11 on goes on (Provideam month files)');
+const mp = run('e3-fact-path.js', { out: 'eu_report/report', site: 'Hull', month: '2026-11', fileTag: 'loss', source: 'provideam' });
+check(mp.path === 'eu_report/report/EU_OEE_Fact/site=Hull/EU_OEE_Fact_2026-11_loss_provideam.parquet',
+  'Path: a month job gives EU_OEE_Fact_<YYYY-MM>_<tag>_<source>.parquet');
 const early = settings('2026-11-09');
 check(early[0] === null && /FIRST_DAY/.test(early[1].payload),
   'Settings: a day before FIRST_DAY writes no fact file');
