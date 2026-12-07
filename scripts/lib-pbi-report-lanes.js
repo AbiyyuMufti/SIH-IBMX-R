@@ -16,7 +16,8 @@ export const FACT_LINK_OUT_IDS = {
   'pbi-report': 'f4c7a.e0e0f1',
   'pbi-report-2': 'f4c7a.e0e0f2',
   'chartres-live': 'f4c7a.e0e0f3',
-  'tuzla-live': 'f4c7a.e0e0f4'
+  'tuzla-live': 'f4c7a.e0e0f4',
+  'mira-live': 'f4c7a.e0e0f5'
 };
 
 // The end of a table lane: machine and scope columns, split by source,
