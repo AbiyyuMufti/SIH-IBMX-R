@@ -114,6 +114,7 @@ Checks (in `scripts/validate-flow.js`, must pass before every commit):
 - When a new table is built, add it to the table list in Project
 
 ## Notes
+- Open items live only in `BACKLOG.md`: list the backlog from it, and delete a row in the session that finishes the item
 - At session start read the handover for the job, plus the Status, Open questions and Next sections of `NOTES.md`, not the whole file
 - Log failed attempts (tried, error, fix) and decisions in `NOTES.md`
 - At session end, update Status and Next, and the job's handover
