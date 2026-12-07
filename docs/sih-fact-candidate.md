@@ -22,6 +22,7 @@ Log: `logs/sih-fact-routine.log`. Each run keeps its raw SIH answers in `samples
 ## Steps of a run
 1. `sih-extract.js setup | coverage | extract | lake` with `out=<run folder>`: assets and their setup, hourly KPIs, stops, product and shift tags per hour, the live fact files of the months.
 2. `sih-manual-inputs.js dir=<run folder>`: the shift entries (only for the line class).
+   Then `sih-hourly-comments.js dir=<run folder>`: the `OEE_Hourly_Entry` time series of the manual lines, saved without `ActorEmail`. A failed read stops the run.
 3. `sih-compare.py <run folder>`: SIH day values against live (`compare/long.csv`).
 4. `sih-fact-build.py`: the fact rows (rules below).
 5. `sih-fact-check.py`: schema equal to a live VFC day file, Plan sums per line and day equal the SIH day values of step 3, then the two helper tables. A failed check stops the run before the upload.
@@ -40,7 +41,8 @@ Log: `logs/sih-fact-routine.log`. Each run keeps its raw SIH answers in `samples
 | ShiftName | SIH shift tag of the hour, translated to the live name of the same line where the live fact has a shift starting in an hour with that tag (most common pair wins); else the SIH tag. Hull: `Shift Colour` = ShiftName |
 | PartName | SIH product name (not the description: Chartres and Nottingham descriptions hold notes) |
 | Reference columns | Dept, Area, Product Type, AreaName, In EU Report and the month targets (UPDT / PDT / OEE Target, loss Value / Loss Target by `Loss Target Key`) copied from the live fact of the same line. A line not in the live fact gets `In EU Report` false |
-| Not filled | Brand, Unit Size, Unit Count/Format, Extra Info (need the Format List by Product Key: SIH product names differ), Breakdown Types, Comment, Batch ID |
+| Not filled | Brand, Unit Size, Unit Count/Format, Extra Info (need the Format List by Product Key: SIH product names differ), Breakdown Types, Batch ID |
+| Comment | Loss rows only. Each hourly comment goes once, to the first stop with the same `reasonId` whose period holds its time; several are joined with `; `. Nothing is filtered (`bridge:` text stays). Not placed: speed entries (no reason) and comments whose reason has no stop row (about a quarter of the reasoned ones, 2026-12-04) |
 | Data Source | `SIH` |
 
 ## Helper tables

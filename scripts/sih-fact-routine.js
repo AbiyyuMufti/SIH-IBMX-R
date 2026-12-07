@@ -73,6 +73,7 @@ step('extract coverage', 'node', ['scripts/sih-extract.js', 'coverage', ...win])
 step('extract lines', 'node', ['scripts/sih-extract.js', 'extract', ...win]);
 step('extract lake', 'node', ['scripts/sih-extract.js', 'lake', ...win]);
 step('manual inputs', 'node', ['scripts/sih-manual-inputs.js', `dir=${runDir}`, `from=${from}`, `to=${to}`]);
+step('hourly comments', 'node', ['scripts/sih-hourly-comments.js', `dir=${runDir}`, `from=${from}`]);
 step('compare', python, ['scripts/sih-compare.py', runDir]);
 step('build', python, ['scripts/sih-fact-build.py', runDir, MIRROR, `from=${from}`, `to=${to}`]);
 step('check', python, ['scripts/sih-fact-check.py', runDir, MIRROR]);

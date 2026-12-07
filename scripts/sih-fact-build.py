@@ -10,7 +10,9 @@
 # and prints the list of written files to <out root>/written.txt.
 # Rules: docs/sih-fact-candidate.md.
 import glob
+import json
 import os
+import re
 import sys
 from collections import Counter, defaultdict
 from datetime import date, datetime, time, timedelta, timezone
@@ -297,7 +299,9 @@ def build_line(root, line, attrs, days, loaded):
     def hour_of(iso):
         return raw.parse(iso).strftime('%Y-%m-%dT%H:00:00.000Z')
 
-    for s in raw.stops(root, line['id']):
+    stops = sorted(raw.stops(root, line['id']), key=lambda s: s['from'])
+    rows = [None] * len(stops)
+    for i, s in enumerate(stops):
         day = raw.prod_day(s['from'], site)
         if day not in days:
             continue
@@ -305,10 +309,12 @@ def build_line(root, line, attrs, days, loaded):
         sname = info[1] if info else None
         part = max(info[3], key=lambda x: x[1])[0] if info else None
         group, sub, desc = raw.loss_names(s)
-        out['Loss'].append(loss_row(
+        rows[i] = loss_row(
             day, raw.parse(s['from']), sname, part, group, sub, desc,
             raw.ms_min(s.get('duration')), speed.get(part, 0) if part else 0,
-            int(s.get('commentCount') or 0)))
+            int(s.get('commentCount') or 0))
+        out['Loss'].append(rows[i])
+    add_comments(root, line, stops, rows)
     if manual:
         planned = defaultdict(lambda: [0.0, None, None])
         for t, (day, sname, _st, shares) in hour_info.items():
@@ -324,6 +330,32 @@ def build_line(root, line, attrs, days, loaded):
                 day, first, sname, part, 'Planned Loss', PLANNED_KPI_SUB,
                 PLANNED_KPI_SUB, m, speed.get(part, 0) if part else 0, 0))
     return out
+
+
+def add_comments(root, line, stops, rows):
+    # Each hourly comment goes once, to the first stop with the same reason
+    # whose period holds its time. rows[i] is the loss row of stops[i].
+    # shortcut: no filtering (bridge: text stays), filter here if asked.
+    name = re.sub(r'[^\w.-]', '_', f"{line['site']}-{line['name']}.json")
+    path = os.path.join(root, 'hourly', name)
+    if not os.path.exists(path):
+        return
+    found = defaultdict(list)
+    for rec in json.load(open(path, encoding='utf-8')):
+        for c in json.loads(rec.get('Comments') or '[]'):
+            if not (c.get('reasonId') and c.get('startTime') and c.get('comment')):
+                continue
+            t = raw.parse(c['startTime'])
+            for i, s in enumerate(stops):
+                if s.get('reasonId') != c['reasonId']:
+                    continue
+                start = raw.parse(s['from'])
+                if t == start or start < t < raw.parse(s.get('to') or s['from']):
+                    found[i].append(c['comment'].strip())
+                    break
+    for i, texts in found.items():
+        if rows[i] is not None:
+            rows[i]['Comment'] = '; '.join(texts)
 
 
 def prev_t(t):
@@ -345,7 +377,6 @@ def write(df, path):
 
 def main():
     root, out_root, a, b = args()
-    import json
     setup = json.load(open(os.path.join(root, 'setup.json'), encoding='utf-8'))
     a = a or setup['from']
     b = b or setup['to']
