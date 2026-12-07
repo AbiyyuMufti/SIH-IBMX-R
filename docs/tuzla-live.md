@@ -88,14 +88,18 @@ Same shape as Chartres live ([chartres-live.md](chartres-live.md)): Power Automa
 Sending the last 4 days every hour rebuilds a corrected day and catches a missed run. The tab takes one line and day every 3 s, so a call is written in about 1 to 2 minutes; a longer window is not tested. A request without all the columns of the table is refused (400). The row also carries the line lead (a name): the tab does not read or log it.
 
 ### 3.1b Power Automate flow `Tuzla OEE daily month resend` (late edits, 2026-12-07)
-A Save As copy of the hourly flow; the hourly flow stays as it is.
+A Save As copy of the hourly flow; the hourly flow stays as it is. Built and tested 2026-12-07 (6 packages, 141 rows, all answered 200).
 | # | Step | Change against the hourly flow |
 |---|---|---|
 | 1 | `Recurrence` | every day 02:00 UTC (05:00 Istanbul) |
-| 3 | `Filter array` | rows from the start of the previous month: `@and(not(empty(item()?['Üretim Hattı'])), greaterOrEquals(item()?['Tarih'], formatDateTime(startOfMonth(addDays(startOfMonth(utcNow()), -1)), 'yyyy-MM-dd')))` |
-| 4 | `HTTP` | unchanged: one POST with all rows (about 900 for two months; `Read the rows` takes up to 2,000) |
+| 2 | `Condition` | file `LastModified` >= `startOfMonth(addDays(startOfMonth(utcNow()), -1))` (changed since the start of the previous month) |
+| 3 | `Apply to each` (concurrency 1) | over `range(0, add(div(sub(add(dayOfMonth(utcNow()), dayOfMonth(addDays(startOfMonth(utcNow()), -1))), 1), 7), 1))` = one item per week from the start of the previous month to today (5 to 9 weeks) |
+| 4 | `Filter array 1` (in the loop) | rows of week k (k = the loop item): `Tarih` >= start of the previous month, >= today - 6 - 7k, < today + 1 - 7k, line not empty |
+| 5 | `HTTP 1` (in the loop) | one POST per week, body `body('Filter_array_1')` |
 
-The node `2.4 Skip unchanged` drops every line-day whose rows equal the last ones written (a hash per line and day in flow context `tuzla_written`, kept 70 days), so the daily resend writes only the days the site changed; they are logged `late edit: <line> <day>`. The hourly resend of the last 4 days profits too. Limits: the hash is stored when the line-day passes, not after the write (a failed write is resent only when the day changes or after a VFC restart); after a restart the map is empty and the next request rewrites its days once; a dry run stores nothing. Days before `FIRST_DAY` stay ignored. In January the rows move to the next year's workbook: both flows need the new file then.
+Why weekly: one POST of two months (about 300 rows, 0.5 MB with the 89 columns Power Automate sends) never reached the tab: the VFC gateway answered 504 after 40 s (2026-12-07). A week (about 35 rows) passes. An empty week is answered 200 (`Read the rows`).
+
+The node `2.4 Skip unchanged` drops every line-day whose rows equal the last ones written (a hash per line and day in flow context `tuzla_written`, kept 70 days), so the daily resend writes only the days the site changed; they are logged `late edit: <line> <day>`. The hourly resend of the last 4 days profits too. Limits: the hash is stored when the line-day passes, not after the write (a failed write is resent only when the day changes or after a VFC restart); after a restart the map is empty and the next request rewrites its days once; a dry run stores nothing. Days before `FIRST_DAY` (2026-11-29) stay ignored: November 1-28 is in the month file, so late edits there are NOT taken until that month file becomes day files. In January the rows move to the next year's workbook: both flows need the new file then.
 
 ### 3.2 VFC tab `Tuzla live` (built, `node scripts/build-vfc-tuzla-live.js`)
 | Lane | Nodes | From Chartres live |

@@ -56,6 +56,9 @@ const input = sheet.slice(head + 1)
 const FIRST = (t) => t.replace(/var FIRST_DAY = '[^']*';/, "var FIRST_DAY = '2000-01-01';");
 const short = runNode('Read the rows', { payload: [{ 'Üretim Hattı': 'ACMA', Tarih: '2026-11-30' }] }, FIRST);
 assert.equal(short[1].statusCode, 400, 'a row without its columns is refused');
+const empty = runNode('Read the rows', { payload: '[]' }, FIRST);
+assert.equal(empty[0], null, 'an empty list builds nothing');
+assert.equal(empty[1].statusCode, 200, 'an empty list is accepted');
 
 // As the VFC public endpoint hands it over: JSON text.
 const [read, answer] = runNode('Read the rows', { payload: JSON.stringify(input) }, FIRST);

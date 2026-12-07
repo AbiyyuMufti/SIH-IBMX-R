@@ -168,8 +168,19 @@ if (typeof input === 'string' || isBytes) {
 if (input && !Array.isArray(input) && Array.isArray(input.value)) {
   input = input.value;
 }
-if (!Array.isArray(input) || !input.length) {
+if (!Array.isArray(input)) {
   return reject('payload must be a list of Template rows');
+}
+// An empty week of a month resend (no production): nothing to do.
+if (!input.length) {
+  msg.statusCode = 200;
+  msg.payload = {
+    status: 'accepted',
+    lineDays: 0
+  };
+  msg.logLevel = 'info';
+  msg.logText = SITE + ': empty list, nothing to do';
+  return [null, msg];
 }
 if (input.length > MAX_ROWS) {
   return reject('more than ' + MAX_ROWS + ' rows in one request');
