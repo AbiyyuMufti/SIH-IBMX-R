@@ -54,8 +54,15 @@ function parse(payload) {
   if (Array.isArray(payload)) {
     return payload;
   }
-  var text = Buffer.isBuffer(payload) ? payload.toString('utf8') : '';
-  if (payload && payload.type === 'Buffer') {
+  // The read node gives a Buffer or a Uint8Array (Buffer.isBuffer does not
+  // always see it, 2026-12-07); a copied message gives {type, data}.
+  var kind = Object.prototype.toString.call(payload);
+  var text = '';
+  if (typeof payload === 'string') {
+    text = payload;
+  } else if (Buffer.isBuffer(payload) || kind === '[object Uint8Array]') {
+    text = Buffer.from(payload).toString('utf8');
+  } else if (payload && payload.type === 'Buffer') {
     text = Buffer.from(payload.data).toString('utf8');
   }
   var lines = [];

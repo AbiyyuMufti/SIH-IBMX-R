@@ -74,7 +74,8 @@ const listFolder = (folder) => [...lake.keys()]
 const keep = (m) => { if (m) facts.set(`${m.table}|${m.month}`, m); };
 function fetchAndLosses(msg) {
   const [found, missing] = runNode('Find the file', { ...clone(msg), payload: listFolder(msg.path) });
-  const next = found ? { ...found, payload: Buffer.from(lake.get(found.path), 'utf8') } : missing;
+  // As the VFC read node: a Uint8Array that is not a Buffer.
+  const next = found ? { ...found, payload: new Uint8Array(Buffer.from(lake.get(found.path), 'utf8')) } : missing;
   const [fact, log] = runNode('Build losses', next);
   keep(fact);
   if (log) logs.push(log.logText);
