@@ -31,3 +31,6 @@ prompt-response/chartres-how-it-works-for-laura.pptx
 parquet/
 # run log of the SIH fact routine (scripts/sih-fact-routine.js)
 logs/
+
+# Power Automate packages: site URLs, never commit
+power-automate/
