@@ -47,7 +47,7 @@ function buildFlow() {
     ]);
 
   lane(r++, 'REQUEST',
-    `${ENDPOINT} (POST) receives the Template rows of the last days as one list. 2.1 SETTINGS holds the dry-run switch. 2.2 answers 503 while the reference is not loaded. 2.3 answers 200 (or 400) and sends one message per line and day; they are paced, because two in flight can mix up the days of the written files. The key of the http in node is generated there after the import.`,
+    `${ENDPOINT} (POST) receives the Template rows of the last days as one list. 2.1 SETTINGS holds the dry-run switch. 2.2 answers 503 while the reference is not loaded. 2.3 answers 200 (or 400) and sends the line-days; 2.4 drops the line-days equal to the last ones written (a resend of the month only writes the changes) and sends one message per line and day; they are paced, because two in flight can mix up the days of the written files. The key of the http in node is generated there after the import.`,
     [
       { ...rawStep('in', {
         type: 'http in', name: ENDPOINT, endpoint: ENDPOINT, method: 'post',
@@ -60,6 +60,8 @@ function buildFlow() {
         ['next', 'ANSWER']),
       fn('readRows', 'Read the rows', 't1-read-rows.js',
         ['next', 'ANSWER']),
+      { ...fn('skipSame', 'Skip unchanged', 't1-skip-unchanged.js',
+        ['next', 'ANSWER']), stableId: true },
       { t: 'delay', key: 'rowPace', name: 'One line-day per 3 s', seconds: 3 },
       end('ROW')
     ]);

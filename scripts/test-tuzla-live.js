@@ -58,7 +58,33 @@ const short = runNode('Read the rows', { payload: [{ 'Üretim Hattı': 'ACMA', T
 assert.equal(short[1].statusCode, 400, 'a row without its columns is refused');
 
 // As the VFC public endpoint hands it over: JSON text.
-const [days, answer] = runNode('Read the rows', { payload: JSON.stringify(input) }, FIRST);
+const [read, answer] = runNode('Read the rows', { payload: JSON.stringify(input) }, FIRST);
+const days = read.payload;
+
+// Skip unchanged: a first request passes every line-day, the same request
+// again passes none, a changed day passes alone and is logged as a late edit.
+const savedCfg = context.cfg;
+context.cfg = { dryRun: false };
+const skip = (list) => runNode('Skip unchanged', { payload: list });
+const recent = days.slice(-40).map((d) => ({ ...d, iso: new Date().toISOString().slice(0, 10) }))
+  .map((d, i) => ({ ...d, line: `${d.line}#${i}` }));
+assert.equal(skip(recent)[0].length, recent.length, 'first resend writes all');
+assert.equal(skip(recent)[0].length, 0, 'same resend writes nothing');
+const edited = recent.map((d, i) => i === 3 ? { ...d, rows: [{ ...d.rows[0], good: d.rows[0].good + 1 }, ...d.rows.slice(1)] } : d);
+const [passed, skipLog] = skip(edited);
+assert.equal(passed.length, 1, 'only the changed day');
+assert.match(skipLog.logText, /late edit: .*#3/);
+const old = [{ ...recent[0], iso: '2020-01-01', line: 'OLD' }];
+skip(old);
+skip([]);
+assert.ok(!('OLD|2020-01-01' in context.tuzla_written), 'old days are pruned');
+context.cfg = { dryRun: true };
+const dry = [{ ...recent[0], line: 'DRY' }];
+skip(dry);
+assert.equal(skip(dry)[0].length, 1, 'a dry run marks nothing as written');
+context.cfg = savedCfg;
+delete context.tuzla_written;
+console.log('skip unchanged: ok');
 assert.equal(runNode('Read the rows', { payload: Buffer.from(JSON.stringify(input)) }, FIRST)[1].statusCode, 200);
 assert.equal(answer.statusCode, 200);
 const built = Object.fromEntries(Object.keys(TUZLA_TABLES).map((t) => [t, []]));

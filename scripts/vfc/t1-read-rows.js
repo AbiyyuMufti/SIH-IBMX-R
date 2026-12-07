@@ -1,6 +1,6 @@
 // Reads the rows of the Tuzla workbook table (sheet Template, one row per
 // line, day, shift and order) as Power Automate sends them, a list.
-// Out 1: one message per line and day (msg.line, msg.iso, msg.rows).
+// Out 1: one message, payload = the line-days [{line, iso, rows}].
 // Out 2: 400 for a bad payload, else a log line with the counts.
 var SITE = 'Tuzla';
 // Days before this day come from the history load (scripts/tuzla-convert.js).
@@ -278,4 +278,8 @@ msg.payload = {
 };
 msg.logLevel = 'info';
 msg.logText = log;
-return [out, msg];
+var lineDays = {
+  payload: out,
+  _msgid: msg._msgid
+};
+return [lineDays, msg];

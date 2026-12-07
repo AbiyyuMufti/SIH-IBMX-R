@@ -209,7 +209,7 @@ console.log(read[1].logText);
 const out = { Plan_OPT_EU: {}, Time_Utilisation_EU: {}, Daily_Losses_EU: {} };
 const checks = [['line', 'date', 'note']];
 const seen = new Map();
-for (const m of read[0].filter((x) => x.iso < BEFORE)) {
+for (const m of read[0].payload.filter((x) => x.iso < BEFORE)) {
   for (const r of m.rows) {
     const id = `${r.line}|${r.iso}|${r.shift}|${r.order}|${r.code}`;
     seen.set(id, (seen.get(id) ?? 0) + 1);

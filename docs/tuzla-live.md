@@ -87,11 +87,21 @@ Same shape as Chartres live ([chartres-live.md](chartres-live.md)): Power Automa
 
 Sending the last 4 days every hour rebuilds a corrected day and catches a missed run. The tab takes one line and day every 3 s, so a call is written in about 1 to 2 minutes; a longer window is not tested. A request without all the columns of the table is refused (400). The row also carries the line lead (a name): the tab does not read or log it.
 
+### 3.1b Power Automate flow `Tuzla OEE daily month resend` (late edits, 2026-12-07)
+A Save As copy of the hourly flow; the hourly flow stays as it is.
+| # | Step | Change against the hourly flow |
+|---|---|---|
+| 1 | `Recurrence` | every day 02:00 UTC (05:00 Istanbul) |
+| 3 | `Filter array` | rows from the start of the previous month: `@and(not(empty(item()?['Üretim Hattı'])), greaterOrEquals(item()?['Tarih'], formatDateTime(startOfMonth(addDays(startOfMonth(utcNow()), -1)), 'yyyy-MM-dd')))` |
+| 4 | `HTTP` | unchanged: one POST with all rows (about 900 for two months; `Read the rows` takes up to 2,000) |
+
+The node `2.4 Skip unchanged` drops every line-day whose rows equal the last ones written (a hash per line and day in flow context `tuzla_written`, kept 70 days), so the daily resend writes only the days the site changed; they are logged `late edit: <line> <day>`. The hourly resend of the last 4 days profits too. Limits: the hash is stored when the line-day passes, not after the write (a failed write is resent only when the day changes or after a VFC restart); after a restart the map is empty and the next request rewrites its days once; a dry run stores nothing. Days before `FIRST_DAY` stay ignored. In January the rows move to the next year's workbook: both flows need the new file then.
+
 ### 3.2 VFC tab `Tuzla live` (built, `node scripts/build-vfc-tuzla-live.js`)
 | Lane | Nodes | From Chartres live |
 |---|---|---|
 | Reference | inject at deploy and hourly at minute 7, list and read `machine_names/site=Tuzla`, `glidepaths/site=Tuzla`, `report_scope`; `b5-machine-lookup`, `b5-target-lookup`, `b5-scope-lookup` | same nodes, site `Tuzla`; no format list, no localisation file (the loss map is in t3) |
-| Request | `http in` POST `/tuzla-live` -> check ready (503 while the reference loads) -> `t1 Read rows` (out 1: one message per line and day; out 2: answer 200 or 400) -> `http response` | `y0-check-ready`, `y6-answer` |
+| Request | `http in` POST `/tuzla-live` -> check ready (503 while the reference loads) -> `t1 Read rows` (out 1: one message with the line-days; out 2: answer 200 or 400) -> `t1 Skip unchanged` (out 1: one message per changed line-day; out 2: log) -> paced 3 s -> build. Answer -> `http response` | `y0-check-ready`, `y6-answer` |
 | Build | `t2 Build plan and time` (out 2: line not in Machine Names = log) -> `t3 Build losses` | new nodes (this change) |
 | Write | route the 3 tables -> parquet -> path `<root>/report/<table>/site=Tuzla/<table>_<YYYY-MM-DD>_<line>_excel.parquet` -> write object; 4th output `to eu-oee-fact WRITE` (fact day files `EU_OEE_Fact_<YYYY-MM-DD>_<LINE>_<plan\|tu\|loss>_excel.parquet`) | `y5-route-tables`, `y5-set-path`, the fact link with its fixed id |
 | Log | link outs `to LOG` -> log node -> debug | the shared log lanes, `logs/tuzla-live/log_YYYY-MM.csv` |
