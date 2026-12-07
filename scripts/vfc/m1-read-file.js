@@ -58,8 +58,14 @@ function answer(status, text, level) {
 
 // ---- body: JSON text, a Buffer or an object ----
 var body = msg.payload;
-if (Buffer.isBuffer(body)) {
-  body = body.toString('utf8');
+if (body === undefined || body === null) {
+  body = msg.req && msg.req.body;
+}
+// The VFC public endpoint hands the body over as text or bytes (a
+// Uint8Array that Buffer.isBuffer does not always see, 2026-12-07).
+var isBytes = Object.prototype.toString.call(body) === '[object Uint8Array]';
+if (Buffer.isBuffer(body) || isBytes) {
+  body = Buffer.from(body).toString('utf8');
 }
 if (typeof body === 'string') {
   try {

@@ -163,4 +163,11 @@ for (const type of ['Plan', 'Time Utilisation', 'Loss', 'Run Rate']) {
 assert.equal(runNode('Read the file', { payload: 'not json' })[1].statusCode, 400);
 const other = { fileName: 'x_plan_opt.csv', content: Buffer.from('Date,MachineName\n01/12/2026,NOPE\n').toString('base64') };
 assert.equal(runNode('Read the file', { payload: other })[1].statusCode, 400, 'unknown line is refused');
+// As the VFC public endpoint hands it over (2026-12-07): bytes, or the body
+// only in msg.req.body.
+const good = readdirSync(join(SRC, 'PlanOPT')).find((f) => /^Foglio.*_0[12]1226_plan_opt\.csv$/.test(f));
+const goodBody = JSON.stringify({ fileName: good, content: readFileSync(join(SRC, 'PlanOPT', good)).toString('base64') });
+const asBytes = new Uint8Array(Buffer.from(goodBody, 'utf8'));
+assert.equal(runNode('Read the file', { payload: asBytes })[1].statusCode, 200, 'a Uint8Array body is read');
+assert.equal(runNode('Read the file', { req: { body: goodBody } })[1].statusCode, 200, 'msg.req.body is read');
 process.exit(bad ? 1 : 0);
