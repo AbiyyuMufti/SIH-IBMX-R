@@ -180,7 +180,7 @@ textarea {
 
   <section class="start" aria-label="Start here">
     <h2>Start here</h2>
-    <p>All files are in <code>flows/legacy_report_generator_v0/</code> of the repo. After every import click <strong>Deploy</strong>.</p>
+    <p>All files are in <code>flows/eu_report/</code> of the repo. After every import click <strong>Deploy</strong>.</p>
     <div class="tablewrap">
       <table>
         <thead>
@@ -225,7 +225,7 @@ textarea {
 <script>
 (function () {
   var KEY = 'eu-oee-fact-vfc-test-v2';
-  var D = 'flows/legacy_report_generator_v0/';
+  var D = 'flows/eu_report/';
 
   var PHASES = [
     {
@@ -260,7 +260,7 @@ textarea {
             ['Make the Config file', 'node scripts/make-local-config.js']
           ],
           expect: [
-            'The command prints <code>written flows/legacy_report_generator_v0/vfc-config.local.json (...)</code>.',
+            'The command prints <code>written flows/eu_report/vfc-config.local.json (...)</code>.',
             'If it says <code>missing in .env</code>: mark Fail and tell Claude which names it lists.',
             'No red node after Deploy.'
           ]

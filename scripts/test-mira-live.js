@@ -16,7 +16,7 @@ if (!SRC || !RUN || !NAMES) {
   console.error('usage: node scripts/test-mira-live.js <POWERBI> <run> <translation>');
   process.exit(2);
 }
-const load = (f) => JSON.parse(readFileSync(`flows/legacy_report_generator_v0/${f}`, 'utf8'));
+const load = (f) => JSON.parse(readFileSync(`flows/eu_report/${f}`, 'utf8'));
 const nodes = load('vfc-mira-live.json');
 const factNodes = load('vfc-eu-oee-fact.json');
 const context = {};

@@ -12,7 +12,7 @@ import { TUZLA_TABLES } from './lib-tuzla-live.js';
 const run = process.argv[2];
 const file = process.argv.find((a) => a.startsWith('file='))?.slice(5) ??
   'downloads/05 SITE Tuzla/2026_OEE_KPI.xlsx';
-const nodes = JSON.parse(readFileSync('flows/legacy_report_generator_v0/vfc-tuzla-live.json', 'utf8'));
+const nodes = JSON.parse(readFileSync('flows/eu_report/vfc-tuzla-live.json', 'utf8'));
 const context = {};
 const flow = { get: (k) => context[k], set: (k, v) => { context[k] = v; } };
 const api = { status: () => {}, warn: () => {}, error: (e) => { throw new Error(e); } };

@@ -18,7 +18,7 @@ cp -r $LAKE/eu_report/report/Dim $W/root/report/
 DAYS=$(node -e "const n=Number('$2'.slice(8));console.log(Array.from({length:n},(_,i)=>'2026-11-'+String(i+1).padStart(2,'0')).join(','))")
 T=tables=Plan_OPT_EU,Time_Utilisation_EU,Daily_Losses_EU
 for v in old new; do
-  F=flows=flows/legacy_report_generator_v0
+  F=flows=flows/eu_report
   [ $v = old ] && F=flows=downloads/rewrite-20261126/flows_old
   node scripts/local-report-build.js $W/$v-m root=$W/root $T from=2024-12 to=2026-10 $F
   node scripts/local-report-build.js $W/$v-d root=$W/root $T days=$DAYS $F

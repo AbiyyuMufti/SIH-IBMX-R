@@ -4,7 +4,7 @@
 |---|---|
 | **Goal** | `eu_report/report/EU_OEE_Fact/` stays live: one table (since 2026-11-13 65 columns, `Record Type` = Plan, Loss, Time Utilisation, Run Rate; Chartres has no Run Rate rows) for Hull, Nottingham, Weinheim (Provideam) and Chartres (Excel via Power Automate) |
 | **Status** | Flows built and proven offline 2026-11-13, not imported yet: [eu-oee-fact-flows.md](eu-oee-fact-flows.md). The design changed from the 07:30 tab that reads the day files back to rows forwarded by the build tabs (no read-back, no clock). History (94 month files, 65 columns) live since 2026-11-13 |
-| **Flows** | Old flows come back from `flows/legacy_report_generator_v0/` unchanged: Config, Provideam fetch, PBI report build, PBI report build 2. Stay off: Run monitor, SIH tabs, old Power BI flows, proofs. Config keeps the `reportSource` switch; SIH is a value only, nothing is built for it now |
+| **Flows** | Old flows come back from `flows/eu_report/` unchanged: Config, Provideam fetch, PBI report build, PBI report build 2. Stay off: Run monitor, SIH tabs, old Power BI flows, proofs. Config keeps the `reportSource` switch; SIH is a value only, nothing is built for it now |
 | **New** | Tab `EU OEE Fact build` (Provideam sites) and a fact output in `Chartres live` |
 
 ## Decisions (user, 2026-11-11)

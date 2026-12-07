@@ -27,7 +27,7 @@ if (!process.argv[2] || !start || !KEY) {
   process.exit(2);
 }
 
-const read = (f) => JSON.parse(readFileSync(new URL('../flows/legacy_report_generator_v0/' + f, import.meta.url), 'utf8'));
+const read = (f) => JSON.parse(readFileSync(new URL('../flows/eu_report/' + f, import.meta.url), 'utf8'));
 const config = read('vfc-config.json').map((n) => n.type === 'function' ?
   { ...n, func: n.func.replace('PUT_PROVIDEAM_API_KEY_HERE', KEY) } : n);
 const BODIES = 'eu_report/reference/provideam_reports';

@@ -14,7 +14,7 @@ import { TUZLA_TABLES, tuzlaColumns } from './lib-tuzla-live.js';
 import { factLane } from './lib-pbi-report-lanes.js';
 
 const FLOW_ID = 'tuzla-live';
-const DIR = 'legacy_report_generator_v0/';
+const DIR = 'eu_report/';
 const FILE = 'vfc-tuzla-live.json';
 const ENDPOINT = '/tuzla-live';
 

@@ -268,7 +268,7 @@ async function sihRows(day) {
     const got = await downloadOne(await bearer(), LINE_LIST);
     lineList = new Set((got.ok ? got.bytes.toString('utf8') : '').split(/\r?\n/).slice(1).map((l) => (l.split(',')[2] || '').trim()));
   }
-  const flowDir = resolve(ROOT, 'flows', 'legacy_report_generator_v0');
+  const flowDir = resolve(ROOT, 'flows', 'eu_report');
   const run = await runFlow(JSON.parse(readFileSync(resolve(flowDir, 'vfc-pbi-daily-hull.json'), 'utf8')), {
     startDay: day,
     write: true,

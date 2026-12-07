@@ -55,15 +55,15 @@ Bodies = the Nottingham ones with the machine ids of reports 37 and 38 (`261`, `
 Every table holds the plant's local wall clock, no conversion. A report day is the plant's production day (06:00 to 05:59 local); `Date` is a plain date. Hull and Nottingham use Europe/London, Weinheim Europe/Berlin: both zones change on the same dates, so Weinheim is always exactly 1 hour ahead. The VFC parquet node marks timestamp columns `isAdjustedToUTC=true`; the offline month files of Hull were written with false. The values are equal. Proposal and options: `session_handover/weinheim-handover.md` (not in git).
 
 ## Import (VFC)
-First run `node scripts/make-local-config.js`: it writes [flows/legacy_report_generator_v0/vfc-config.local.json](../flows/legacy_report_generator_v0/vfc-config.local.json), the committed Config with platform, tenant, technical user and Provideam key filled from `.env` (git-ignored). The other files hold no secret: import them straight from `flows/`. Do not use the older `flows/*.local.json` copies of the other tabs (2026-10-20, old schema).
+First run `node scripts/make-local-config.js`: it writes [flows/eu_report/vfc-config.local.json](../flows/eu_report/vfc-config.local.json), the committed Config with platform, tenant, technical user and Provideam key filled from `.env` (git-ignored). The other files hold no secret: import them straight from `flows/`. Do not use the older `flows/*.local.json` copies of the other tabs (2026-10-20, old schema).
 
 | # | Import this file | Replaces tab | After import |
 |---|---|---|---|
-| 1 | [flows/legacy_report_generator_v0/vfc-config.local.json](../flows/legacy_report_generator_v0/vfc-config.local.json) | `Config` | nothing to fill; click Apply |
-| 2 | [flows/legacy_report_generator_v0/vfc-pbi-report.json](../flows/legacy_report_generator_v0/vfc-pbi-report.json) | `PBI report build` | node `1.1 TASK SETTINGS (edit here)`: `DRY_RUN` of the 3 tables to false |
-| 3 | [flows/legacy_report_generator_v0/vfc-pbi-report-2.json](../flows/legacy_report_generator_v0/vfc-pbi-report-2.json) | `PBI report build 2` (new tab) | node `1.1 TASK SETTINGS (edit here)`: `DRY_RUN` of the 5 tables to false |
-| 4 | [flows/legacy_report_generator_v0/vfc-provideam-fetch.json](../flows/legacy_report_generator_v0/vfc-provideam-fetch.json) | `Provideam fetch` (new tab) | connect link out `to pbi-report BACKFILL` to link in `pbi-report BACKFILL` (tab 2) and `to pbi-report-2 BACKFILL` to `pbi-report-2 BACKFILL` (tab 3) |
-| 5 | [flows/legacy_report_generator_v0/vfc-run-monitor.json](../flows/legacy_report_generator_v0/vfc-run-monitor.json) | `Run monitor` | node `2.1 Build monitor page`: `COMMAND_KEY` again; connect its 5 `to <flow> BACKFILL` link outs |
+| 1 | [flows/eu_report/vfc-config.local.json](../flows/eu_report/vfc-config.local.json) | `Config` | nothing to fill; click Apply |
+| 2 | [flows/eu_report/vfc-pbi-report.json](../flows/eu_report/vfc-pbi-report.json) | `PBI report build` | node `1.1 TASK SETTINGS (edit here)`: `DRY_RUN` of the 3 tables to false |
+| 3 | [flows/eu_report/vfc-pbi-report-2.json](../flows/eu_report/vfc-pbi-report-2.json) | `PBI report build 2` (new tab) | node `1.1 TASK SETTINGS (edit here)`: `DRY_RUN` of the 5 tables to false |
+| 4 | [flows/eu_report/vfc-provideam-fetch.json](../flows/eu_report/vfc-provideam-fetch.json) | `Provideam fetch` (new tab) | connect link out `to pbi-report BACKFILL` to link in `pbi-report BACKFILL` (tab 2) and `to pbi-report-2 BACKFILL` to `pbi-report-2 BACKFILL` (tab 3) |
+| 5 | [flows/eu_report/vfc-run-monitor.json](../flows/eu_report/vfc-run-monitor.json) | `Run monitor` | node `2.1 Build monitor page`: `COMMAND_KEY` again; connect its 5 `to <flow> BACKFILL` link outs |
 | 6 | (none) | `PBI report listener` | delete the tab |
 
 Then Deploy, and in `Provideam fetch` click `Backfill (edit payload)` (1 to 2 Nov) with `DRY_RUN = true` in node `1.1 FETCH SETTINGS (edit here)`: the debug `Run log` shows the row count per site and type. If it looks right, set `DRY_RUN = false` and click it again.

@@ -4,10 +4,10 @@
 |---|---|
 | **What** | The build tabs keep writing the old report tables exactly as before, and now also send the same rows to a new tab `EU OEE Fact write`. That tab maps them to the 65 columns of `EU_OEE_Fact` and writes one file per site, day and record type |
 | **Writes** | `<root>/report/EU_OEE_Fact/site=<Site>/EU_OEE_Fact_<YYYY-MM-DD>_<plan\|tu\|loss\|rr>_provideam.parquet`; Chartres `..._<YYYY-MM-DD>_<LINE>_<plan\|tu\|loss>_excel.parquet`. A rerun of the day replaces the file. The history stays in the month files `EU_OEE_Fact_<YYYY-MM>.parquet` |
-| **Tabs** | new [vfc-eu-oee-fact.json](../flows/legacy_report_generator_v0/vfc-eu-oee-fact.json) (34 nodes); changed [vfc-pbi-report.json](../flows/legacy_report_generator_v0/vfc-pbi-report.json) (190), [vfc-pbi-report-2.json](../flows/legacy_report_generator_v0/vfc-pbi-report-2.json) (174), [vfc-chartres-live.json](../flows/legacy_report_generator_v0/vfc-chartres-live.json) (121) |
+| **Tabs** | new [vfc-eu-oee-fact.json](../flows/eu_report/vfc-eu-oee-fact.json) (34 nodes); changed [vfc-pbi-report.json](../flows/eu_report/vfc-pbi-report.json) (190), [vfc-pbi-report-2.json](../flows/eu_report/vfc-pbi-report-2.json) (174), [vfc-chartres-live.json](../flows/eu_report/vfc-chartres-live.json) (121) |
 | **Switches** | node `1.1 FACT SETTINGS (edit here)`: `DRY_RUN` (default `true`), `MONTH_JOBS` (`false`: a month job writes no fact file), `FIRST_DAY` (`2026-11-10`: no fact file before the cutover day) |
 | **Status** | Built and proven offline 2026-11-13 (below). Not imported in the VFC yet. Test guide: the interactive page "EU OEE Fact VFC test" (link in `NOTES.md`) |
-| **Builders** | `node scripts/build-vfc-eu-oee-fact.js`, `build-vfc-pbi-report-flow.js`, `build-vfc-pbi-report-2-flow.js`, `build-vfc-chartres-live.js` (they write to `flows/legacy_report_generator_v0/`) |
+| **Builders** | `node scripts/build-vfc-eu-oee-fact.js`, `build-vfc-pbi-report-flow.js`, `build-vfc-pbi-report-2-flow.js`, `build-vfc-chartres-live.js` (they write to `flows/eu_report/`) |
 
 ## How it works
 1. **PBI report build**: in the lanes `Plan_OPT_EU`, `Time_Utilisation_EU`, `Daily_Losses_EU` the node `Split by source` has a second output `to FACT` with the rows that go to `report/` (the lines on Provideam). Lane `TO EU OEE FACT`: link in `FACT` -> link out `to eu-oee-fact WRITE`.
@@ -28,7 +28,7 @@ The fact files of a build day are written whatever the build tab's own `DRY_RUN`
 | Unit tests | `node scripts/test-eu-oee-fact.js` | 16 checks pass (Run Rate shift day, Loss renames, line list, month job and FIRST_DAY skipped, path) |
 | Build tab tests | `node scripts/test-vfc-pbi-report.js platform=xcelerator`, `test-vfc-pbi-report-2.js`, `test-vfc-provideam-fetch.js` | all pass |
 | Cutover | `python scripts/eu_oee_fact_cutover.py parquet/eu_oee_fact_rr_build_v2 parquet/fact_cutover_20261110 2026-11-10` + the flow day files from 11-10 | November per site and record type: same rows and sums as the live month files |
-| Flow checks | `node scripts/validate-flow.js flows/legacy_report_generator_v0/<file>` | PASS for the 6 tabs in use; no duplicate node id across them |
+| Flow checks | `node scripts/validate-flow.js flows/eu_report/<file>` | PASS for the 6 tabs in use; no duplicate node id across them |
 
 Known differences (accepted):
 - **Hull `In Process Quality` loss target** (fixed in this change): the Hull glidepath names the bucket `In process Quality`, the loss subgroup is `In Process Quality`, so the flow found no target. [b5-target-lookup.js](../scripts/vfc/b5-target-lookup.js) now maps the name (as `BUCKET_FIX` of the fact build). `Daily_Losses_EU` gets `target` and `Value` on those rows again; the month files have the target but an empty `Value` (the Python build fixed only the target).
@@ -48,10 +48,10 @@ Chartres needs no trim for the fact: its month file ends 2026-11-10; the day fil
 ## Import (VFC)
 | # | Import this file | Replaces tab | After import |
 |---|---|---|---|
-| 1 | [flows/legacy_report_generator_v0/vfc-eu-oee-fact.json](../flows/legacy_report_generator_v0/vfc-eu-oee-fact.json) | new tab `EU OEE Fact write` | Deploy. `DRY_RUN` stays `true` for the first test |
-| 2 | [flows/legacy_report_generator_v0/vfc-pbi-report.json](../flows/legacy_report_generator_v0/vfc-pbi-report.json) | `PBI report build` | `1.1 TASK SETTINGS`: `DRY_RUN` of the 3 tables to `false` again (as before) |
-| 3 | [flows/legacy_report_generator_v0/vfc-pbi-report-2.json](../flows/legacy_report_generator_v0/vfc-pbi-report-2.json) | `PBI report build 2` | `DRY_RUN` of the 5 tables to `false` again |
-| 4 | [flows/legacy_report_generator_v0/vfc-chartres-live.json](../flows/legacy_report_generator_v0/vfc-chartres-live.json) | `Chartres live` | only after Provideam works; check the access key of the `http in` node and `DRY_RUN` |
+| 1 | [flows/eu_report/vfc-eu-oee-fact.json](../flows/eu_report/vfc-eu-oee-fact.json) | new tab `EU OEE Fact write` | Deploy. `DRY_RUN` stays `true` for the first test |
+| 2 | [flows/eu_report/vfc-pbi-report.json](../flows/eu_report/vfc-pbi-report.json) | `PBI report build` | `1.1 TASK SETTINGS`: `DRY_RUN` of the 3 tables to `false` again (as before) |
+| 3 | [flows/eu_report/vfc-pbi-report-2.json](../flows/eu_report/vfc-pbi-report-2.json) | `PBI report build 2` | `DRY_RUN` of the 5 tables to `false` again |
+| 4 | [flows/eu_report/vfc-chartres-live.json](../flows/eu_report/vfc-chartres-live.json) | `Chartres live` | only after Provideam works; check the access key of the `http in` node and `DRY_RUN` |
 
 Then open the link in `eu-oee-fact WRITE`: it must show the link outs of the imported tabs. The `to ... BACKFILL` link outs of `Provideam fetch` keep pointing to the build tabs (fixed ids).
 

@@ -10,7 +10,7 @@
 | **Status** | Built 2026-11-19, first run on 2026-11-17 (209 calls, 84 OEE assets) |
 
 ## How it works
-1. The script copies the Hull reference files (glidepaths, machine names, shift patterns) from the lake into memory and runs the real `Hull SIH report daily` tab (`flows/legacy_report_generator_v0/vfc-pbi-daily-hull.json`) with `scripts/lib-vfc-runner.js` on the real API. Its lake writes stay in memory. Every call is recorded with its response (token and `ActorEmail` masked).
+1. The script copies the Hull reference files (glidepaths, machine names, shift patterns) from the lake into memory and runs the real `Hull SIH report daily` tab (`flows/eu_report/vfc-pbi-daily-hull.json`) with `scripts/lib-vfc-runner.js` on the real API. Its lake writes stay in memory. Every call is recorded with its response (token and `ActorEmail` masked).
 2. For every OEE asset: Asset Management hierarchy and the day totals of `evaluateKPIs` (same window for all sites: the Hull production day).
 3. Extra calls for the focus machines that the tab does not make: `config`, `productSource`, `orderSource`, `designSpeedSource`, `stateTableSource`, `manualInputs`, `OEE_Hourly_Entry`, `comment`, the reason tree, `timeModel`.
 4. The live `EU_OEE_Fact_<day>_*.parquet` files of Hull and `Dim/Machine_Names_EU.csv` are downloaded; `scripts/helper-sih-walkthrough-fact.py` turns the parquet into JSON.

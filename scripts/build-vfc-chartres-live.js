@@ -16,7 +16,7 @@ import { factLane } from './lib-pbi-report-lanes.js';
 
 const FLOW_ID = 'chartres-live';
 // The tabs in use live in this folder since 2026-11-12.
-const DIR = 'legacy_report_generator_v0/';
+const DIR = 'eu_report/';
 const FILE = 'vfc-chartres-live.json';
 const ENDPOINT = '/chartres-live';
 

@@ -97,7 +97,7 @@ for (const folder of LAKE_REF) {
   }
 }
 console.log('reference files in the in-memory lake:', lake.size);
-const flowDir = resolve(ROOT, 'flows', 'legacy_report_generator_v0');
+const flowDir = resolve(ROOT, 'flows', 'eu_report');
 const config = JSON.parse(readFileSync(resolve(flowDir, 'vfc-config.json'), 'utf8'));
 const daily = JSON.parse(readFileSync(resolve(flowDir, 'vfc-pbi-daily-hull.json'), 'utf8'));
 let step = 0;

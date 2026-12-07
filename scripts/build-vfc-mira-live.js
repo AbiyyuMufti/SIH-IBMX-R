@@ -1,4 +1,4 @@
-// Builds flows/legacy_report_generator_v0/vfc-mira-live.json, the VFC tab
+// Builds flows/eu_report/vfc-mira-live.json, the VFC tab
 // "Mira live": Power Automate sends each Mira day file (plan, line losses,
 // run rates of one line and day) changed in the last hour; the tab writes
 // the file to the lake as the source file of that line and day, then builds
@@ -15,7 +15,7 @@ import {
 import { factLane } from './lib-pbi-report-lanes.js';
 
 const FLOW_ID = 'mira-live';
-const DIR = 'legacy_report_generator_v0/';
+const DIR = 'eu_report/';
 const FILE = 'vfc-mira-live.json';
 const ENDPOINT = '/mira-live';
 // The Tuzla nodes reused here keep their flow context keys per site.

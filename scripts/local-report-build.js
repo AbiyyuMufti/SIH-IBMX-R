@@ -40,7 +40,7 @@ const days = arg('days', '') ? arg('days', '').split(',') : null;
 
 // flows=<dir> runs another copy of the flow files (old against new).
 const flowDir = arg('flows', '') ? pathToFileURL(arg('flows', '').replace(/\/?$/, '/')) :
-  new URL('../flows/legacy_report_generator_v0/', import.meta.url);
+  new URL('../flows/eu_report/', import.meta.url);
 const read = (f) => JSON.parse(readFileSync(new URL(f, flowDir), 'utf8'));
 const config = read('vfc-config.json');
 // root=<dir> reads reference/ and source/ from another folder (a test copy).

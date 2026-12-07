@@ -24,7 +24,7 @@ const FLOW_ID = 'pbi-report-2';
 const TABLES = ['Run_Rates_EU', 'Volume_CoV_EU', 'Format_List_EU',
   'Site_PDT_Targets', 'Site_UPDT_Targets'];
 // The tabs in use live in this folder since 2026-11-12.
-const DIR = 'legacy_report_generator_v0/';
+const DIR = 'eu_report/';
 const FILE = 'vfc-pbi-report-2.json';
 
 // The months of one file type of the site: list the folder, keep the months

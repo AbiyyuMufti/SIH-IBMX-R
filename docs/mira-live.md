@@ -2,7 +2,7 @@
 
 | At a glance | |
 |---|---|
-| **What** | Power Automate flow `Mira OEE hourly to VFC` sends every hour each Mira day file (`Foglio macchina <LINE>_<ddmmyy>_<type>.csv`) changed in the last 65 min to the VFC tab `Mira live` ([flows/legacy_report_generator_v0/vfc-mira-live.json](../flows/legacy_report_generator_v0/vfc-mira-live.json), 123 nodes). The tab writes the file to the lake as the source file of that line and day, then builds its `EU_OEE_Fact` rows (Plan, Time Utilisation, Loss, Run Rate) and sends them to the tab `EU OEE Fact write` |
+| **What** | Power Automate flow `Mira OEE hourly to VFC` sends every hour each Mira day file (`Foglio macchina <LINE>_<ddmmyy>_<type>.csv`) changed in the last 65 min to the VFC tab `Mira live` ([flows/eu_report/vfc-mira-live.json](../flows/eu_report/vfc-mira-live.json), 123 nodes). The tab writes the file to the lake as the source file of that line and day, then builds its `EU_OEE_Fact` rows (Plan, Time Utilisation, Loss, Run Rate) and sends them to the tab `EU OEE Fact write` |
 | **Status (2026-12-07)** | Power Automate flow built (steps 1 to 4.1 and a `Compose` in place of the HTTP step: it sends nothing), on, hourly. VFC tab built and equal to the converter offline; not imported. Translation CSV made, upload waits for the user. Mira lines not yet in `report/Dim/Machine_Names_EU.csv` |
 | **Plan** | `session_handover/monday-2026-12-07-plan.md`, Part 3 |
 | **Source** | Mira SharePoint folder `POWERBI`, subfolders `PlanOPT`, `LineLosses`, `RunRates` ([mira-source-files.md](mira-source-files.md)) |

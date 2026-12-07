@@ -1,4 +1,4 @@
-// Builds flows/legacy_report_generator_v0/vfc-eu-oee-fact.json, the VFC tab
+// Builds flows/eu_report/vfc-eu-oee-fact.json, the VFC tab
 // "EU OEE Fact write": it takes the rows the build tabs write to report/
 // (PBI report build: Plan, Time Utilisation, Loss; PBI report build 2: the
 // Run Rate rows; later Chartres live) through the link in
@@ -18,7 +18,7 @@ import {
 } from './lib-pbi-report-lanes.js';
 
 const FLOW_ID = 'eu-oee-fact';
-const DIR = 'legacy_report_generator_v0/';
+const DIR = 'eu_report/';
 const FILE = 'vfc-eu-oee-fact.json';
 const columns = euOeeFactSchema.map(([name]) => `  '${name}'`).join(',\n');
 

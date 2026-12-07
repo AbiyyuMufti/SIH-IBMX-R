@@ -24,7 +24,7 @@ import {
 
 const TABLES = ['Plan_OPT_EU', 'Time_Utilisation_EU', 'Daily_Losses_EU'];
 // The tabs in use live in this folder since 2026-11-12.
-const DIR = 'legacy_report_generator_v0/';
+const DIR = 'eu_report/';
 const FILE = 'vfc-pbi-report.json';
 
 function buildFlow() {
