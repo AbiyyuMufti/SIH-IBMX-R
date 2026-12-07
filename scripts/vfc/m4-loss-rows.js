@@ -95,7 +95,15 @@ var other = parse(msg.payload);
 var lossRows = file.type === 'line_losses' ? file.rows : other;
 var planRows = file.type === 'line_losses' ? other : file.rows;
 if (!lossRows.length) {
-  return [null, null];
+  var none = 'losses ' + file.machine + ' ' + file.iso;
+  none += ': no loss file to build again (' + (msg.findNote || 'empty') + ')';
+  return [null, {
+    row: {
+      iso: file.iso
+    },
+    logText: none,
+    logLevel: 'info'
+  }];
 }
 
 function text(value) {
