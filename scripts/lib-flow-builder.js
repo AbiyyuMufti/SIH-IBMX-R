@@ -176,7 +176,7 @@ export function makeBuilder(flowIndex) {
       } else if (step.t === 'http') {
         add({
           id: id(step.key), type: 'http request', name: step.name, method: 'use', ret: 'obj',
-          url: '', timeout: '', mindspherePath: '', useMindsphereAuth: false, isAdmin: false,
+          url: '', timeout: step.timeout ? String(step.timeout) : '', mindspherePath: '', useMindsphereAuth: false, isAdmin: false,
           ...pos, wires: [[nextId]]
         });
       } else if (step.t === 'split') {
@@ -287,7 +287,8 @@ export const statusStep = (key, flowName, siteName, step, action = 'running') =>
   }),
   stableId: true
 });
-export const http = (key, name) => ({ t: 'http', key, name });
+// timeout in ms, empty = the VFC default (too short for a Provideam month call)
+export const http = (key, name, timeout) => ({ t: 'http', key, name, timeout });
 export const linkInStep = (key) => ({ t: 'linkin', key });
 export const end = (key) => ({ t: 'end', key });
 export const split = (key) => ({ t: 'split', key });

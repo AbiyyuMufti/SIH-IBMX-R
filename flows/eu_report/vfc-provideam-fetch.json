@@ -241,7 +241,7 @@
     "method": "use",
     "ret": "obj",
     "url": "",
-    "timeout": "",
+    "timeout": "120000",
     "mindspherePath": "",
     "useMindsphereAuth": false,
     "isAdmin": false,

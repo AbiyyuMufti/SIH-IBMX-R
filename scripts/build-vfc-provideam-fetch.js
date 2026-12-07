@@ -68,7 +68,7 @@ function buildFlow() {
       readStep('bodyRead', 'Read body file'),
       fn('request', 'Build Provideam request', 'f3-build-request.js',
         ['next']),
-      http('call', 'POST Provideam report'),
+      http('call', 'POST Provideam report', 120000),
       fn('csv', 'Make source CSV', 'f4-make-csv.js',
         ['WRITE', 'RUN DONE', 'LOG'], {}, true)
     ]);
